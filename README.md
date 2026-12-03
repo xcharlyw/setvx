@@ -18,8 +18,8 @@ Minimum OS: **iOS 17.0**, **watchOS 10.0**. Built with Xcode 27 on EAS
 | Step | Content | State |
 | --- | --- | --- |
 | 1 | Plan | done |
-| 2 | Empty watch app on a real watch | **in test** |
-| 3 | Countdown, font, colors, alerts, quick timer, ±5, test vibration | – |
+| 2 | Empty watch app on a real watch | done |
+| 3 | Countdown, font, colors, alerts, quick timer, ±5, test vibration, iPhone timer | **in test** |
 | 4 | Gigs and Rekordbox import | – |
 | 5 | Track plan, booth mode, sync | – |
 | 6 | Tests, icon, TestFlight | – |
@@ -47,6 +47,26 @@ Everything runs on GitHub Actions and EAS Build:
 4. After the first run, copy the EAS project id it prints into the
    `EAS_PROJECT_ID` variable **and** into `EAS_PROJECT_ID_FALLBACK` in
    `app.config.ts` (EAS's servers re-read the config without the variable).
+
+## Watch alerts: what watchOS allows
+
+- **Screen on, SetVX in front:** the app plays its own patterns —
+  *set starts soon* = two double taps, *time left* = three strong buzzes.
+- **Screen off / another app:** local notifications, scheduled on the watch
+  as soon as a timer or gig exists (no need to open the app). watchOS plays
+  its standard notification haptic; a custom pattern is not possible there,
+  so the two kinds differ by title ("Set starts in 10 min" / "5 min left").
+- Rescheduled on every change (late start, +5/−5, stop): stable ids, so an
+  alert never doubles; alerts in the past or longer than the set are skipped.
+- Focus / Do Not Disturb / Theater and Sleep mode can silence notifications.
+  Allow SetVX in the Focus settings for gigs.
+- watchOS returns to the clock face after a while; for long sets set
+  *Settings › General › Return to Clock › SetVX › Return to App* on the watch.
+- **Always On** (not on Apple Watch SE): watchOS updates the screen about
+  once a minute, so the digits stay steady and dimmed; the seconds come from
+  the system timer text, set in DSEG7. A gig crossing zero while the wrist is
+  down can show 0:00 for up to a minute before the overtime count appears.
+- At most 64 pending notifications per app (SetVX uses up to six).
 
 ## Project layout
 
