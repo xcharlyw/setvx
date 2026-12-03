@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, Text, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { PressableBox } from "@/components/PressableBox";
 import { SegmentDigits } from "@/components/SegmentDigits";
 import { dueAlerts, markFired, planAlerts, type FiredLog, type PlannedAlert } from "@/domain/alerts";
 import { timerPalette, type TimerPalette } from "@/domain/color";
@@ -243,7 +244,7 @@ export default function TimerScreen() {
       </View>
 
       {liveUndo && (
-        <Pressable
+        <PressableBox
           onPress={doUndo}
           style={{
             position: "absolute",
@@ -259,7 +260,7 @@ export default function TimerScreen() {
           <Text style={{ color: palette.full, fontWeight: "800", letterSpacing: 1 }}>
             UNDO {liveUndo.delta > 0 ? "+5" : "−5"}
           </Text>
-        </Pressable>
+        </PressableBox>
       )}
 
       <CustomDurationModal
@@ -294,7 +295,7 @@ interface KeyProps {
 function Key({ label, palette, disabled, selected, strong, wide, hold, holdMs = 450, onPress, onAction }: KeyProps) {
   const act = onAction ?? onPress;
   return (
-    <Pressable
+    <PressableBox
       disabled={disabled}
       onPress={hold ? undefined : act}
       onLongPress={hold ? act : undefined}
@@ -302,16 +303,17 @@ function Key({ label, palette, disabled, selected, strong, wide, hold, holdMs = 
       accessibilityRole="button"
       accessibilityLabel={hold ? `${label}, long press` : label}
       accessibilityState={{ disabled: !!disabled, selected: !!selected }}
-      style={({ pressed }) => ({
+      style={{
         flex: wide ? 1.5 : 1,
         borderRadius: 8,
         borderWidth: 1,
         borderColor: selected || strong ? palette.full : "#2a2a2a",
-        backgroundColor: pressed ? palette.track : "#111111",
+        backgroundColor: "#111111",
         alignItems: "center",
         justifyContent: "center",
         opacity: disabled ? 0.3 : 1,
-      })}
+      }}
+      pressedStyle={{ backgroundColor: palette.track }}
     >
       <Text style={{ color: strong || selected ? palette.full : palette.label, fontSize: 15, fontWeight: "800", letterSpacing: 1 }}>
         {label}
@@ -319,7 +321,7 @@ function Key({ label, palette, disabled, selected, strong, wide, hold, holdMs = 
       {hold && !disabled && (
         <Text style={{ color: palette.dim, fontSize: 9, fontWeight: "700", letterSpacing: 1 }}>HOLD</Text>
       )}
-    </Pressable>
+    </PressableBox>
   );
 }
 
@@ -348,34 +350,37 @@ function CustomDurationModal({
         <SegmentDigits digits={digits} backdrop={digits.length > 5 ? "8:88:88" : "88:88"} litColor={palette.full} unlitColor={palette.unlit} width={360} />
         <View style={{ flexDirection: "row", gap: 8 }}>
           {[-30, -5, -1, 1, 5, 30].map((d) => (
-            <Pressable
+            <PressableBox
               key={d}
               onPress={() => bump(d)}
-              style={({ pressed }) => ({
+              style={{
                 width: 64,
                 height: 44,
                 borderRadius: 8,
                 borderWidth: 1,
                 borderColor: "#2a2a2a",
-                backgroundColor: pressed ? palette.track : "#111",
+                backgroundColor: "#111",
                 alignItems: "center",
                 justifyContent: "center",
-              })}
+              }}
+              pressedStyle={{ backgroundColor: palette.track }}
             >
               <Text style={{ color: palette.label, fontWeight: "800" }}>{d > 0 ? `+${d}` : `−${-d}`}</Text>
-            </Pressable>
+            </PressableBox>
           ))}
         </View>
         <View style={{ flexDirection: "row", gap: 12 }}>
-          <Pressable onPress={onClose} style={{ paddingHorizontal: 24, paddingVertical: 10 }}>
+          <PressableBox onPress={onClose} accessibilityRole="button" style={{ paddingHorizontal: 24, paddingVertical: 10 }}>
             <Text style={{ color: palette.label, fontWeight: "800", letterSpacing: 1 }}>CANCEL</Text>
-          </Pressable>
-          <Pressable
+          </PressableBox>
+          <PressableBox
             onPress={() => onSet(min)}
+            accessibilityRole="button"
             style={{ paddingHorizontal: 28, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: palette.full }}
+            pressedStyle={{ backgroundColor: palette.track }}
           >
             <Text style={{ color: palette.full, fontWeight: "900", letterSpacing: 1 }}>SET {min} MIN</Text>
-          </Pressable>
+          </PressableBox>
         </View>
       </View>
     </Modal>
