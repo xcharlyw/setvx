@@ -1,0 +1,395 @@
+{
+ "_doc": "Golden vectors for displayAt (src/domain/timer.ts) and TimerCore.swift. Hand-written. '!' is DSEG's digit-wide blank.",
+ "cases": [
+  {
+   "name": "hour layout at start",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 60,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:00:00Z",
+   "reduceMotion": false,
+   "phase": "running",
+   "digits": "1:00:00",
+   "backdrop": "8:88:88",
+   "overtime": false,
+   "dim": false,
+   "shownSeconds": 3600
+  },
+  {
+   "name": "half a second in still shows the full hour",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 60,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:00:00.500Z",
+   "reduceMotion": false,
+   "phase": "running",
+   "digits": "1:00:00",
+   "backdrop": "8:88:88",
+   "overtime": false,
+   "dim": false,
+   "shownSeconds": 3600
+  },
+  {
+   "name": "hour digit goes unlit under 60:00, layout stays",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 60,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:00:01Z",
+   "reduceMotion": false,
+   "phase": "running",
+   "digits": "!:59:59",
+   "backdrop": "8:88:88",
+   "overtime": false,
+   "dim": false,
+   "shownSeconds": 3599
+  },
+  {
+   "name": "MM:SS layout under an hour",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 45,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:00:00Z",
+   "reduceMotion": false,
+   "phase": "running",
+   "digits": "45:00",
+   "backdrop": "88:88",
+   "overtime": false,
+   "dim": false,
+   "shownSeconds": 2700
+  },
+  {
+   "name": "5:01 left: no blinking yet",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 45,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:39:59.500Z",
+   "reduceMotion": false,
+   "phase": "running",
+   "digits": "05:01",
+   "backdrop": "88:88",
+   "overtime": false,
+   "dim": false,
+   "shownSeconds": 301
+  },
+  {
+   "name": "5:00 left: first half of the second is full color",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 45,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:40:00Z",
+   "reduceMotion": false,
+   "phase": "running",
+   "digits": "05:00",
+   "backdrop": "88:88",
+   "overtime": false,
+   "dim": false,
+   "shownSeconds": 300
+  },
+  {
+   "name": "5:00 left: second half is dim",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 45,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:40:00.600Z",
+   "reduceMotion": false,
+   "phase": "running",
+   "digits": "05:00",
+   "backdrop": "88:88",
+   "overtime": false,
+   "dim": true,
+   "shownSeconds": 300
+  },
+  {
+   "name": "Reduce Motion: steady digits",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 45,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:40:00.600Z",
+   "reduceMotion": true,
+   "phase": "running",
+   "digits": "05:00",
+   "backdrop": "88:88",
+   "overtime": false,
+   "dim": false,
+   "shownSeconds": 300
+  },
+  {
+   "name": "last second",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 45,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:44:59.200Z",
+   "reduceMotion": false,
+   "phase": "running",
+   "digits": "00:01",
+   "backdrop": "88:88",
+   "overtime": false,
+   "dim": false,
+   "shownSeconds": 1
+  },
+  {
+   "name": "zero: overtime starts",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 45,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:45:00Z",
+   "reduceMotion": false,
+   "phase": "overtime",
+   "digits": "00:00",
+   "backdrop": "88:88",
+   "overtime": true,
+   "dim": false,
+   "shownSeconds": 0
+  },
+  {
+   "name": "overtime keeps blinking",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 45,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:45:00.600Z",
+   "reduceMotion": false,
+   "phase": "overtime",
+   "digits": "00:00",
+   "backdrop": "88:88",
+   "overtime": true,
+   "dim": true,
+   "shownSeconds": 0
+  },
+  {
+   "name": "overtime counts up",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 45,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:46:05Z",
+   "reduceMotion": false,
+   "phase": "overtime",
+   "digits": "01:05",
+   "backdrop": "88:88",
+   "overtime": true,
+   "dim": false,
+   "shownSeconds": 65
+  },
+  {
+   "name": "upcoming gig counts down to the start in the set's layout",
+   "run": {
+    "kind": "gig",
+    "plannedStart": "2026-12-05T23:00:00Z",
+    "actualStart": null,
+    "durationMin": 90,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [
+     20,
+     10
+    ],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:58:30Z",
+   "reduceMotion": false,
+   "phase": "upcoming",
+   "digits": "!:01:30",
+   "backdrop": "8:88:88",
+   "overtime": false,
+   "dim": false,
+   "shownSeconds": 90
+  },
+  {
+   "name": "upcoming more than an hour ahead switches to the hour layout",
+   "run": {
+    "kind": "gig",
+    "plannedStart": "2026-12-05T23:00:00Z",
+    "actualStart": null,
+    "durationMin": 45,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [
+     20,
+     10
+    ],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T21:30:00Z",
+   "reduceMotion": false,
+   "phase": "upcoming",
+   "digits": "1:30:00",
+   "backdrop": "8:88:88",
+   "overtime": false,
+   "dim": false,
+   "shownSeconds": 5400
+  },
+  {
+   "name": "stopped freezes the remaining time without blinking",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 45,
+    "adjustMin": 0,
+    "stoppedAt": "2026-12-05T22:41:00Z",
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T23:00:00Z",
+   "reduceMotion": false,
+   "phase": "stopped",
+   "digits": "04:00",
+   "backdrop": "88:88",
+   "overtime": false,
+   "dim": false,
+   "shownSeconds": 240
+  },
+  {
+   "name": "+5 into an hour switches to the hour layout",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 58,
+    "adjustMin": 5,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:00:00Z",
+   "reduceMotion": false,
+   "phase": "running",
+   "digits": "1:03:00",
+   "backdrop": "8:88:88",
+   "overtime": false,
+   "dim": false,
+   "shownSeconds": 3780
+  }
+ ]
+}

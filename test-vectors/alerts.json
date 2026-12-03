@@ -1,0 +1,538 @@
+{
+ "_doc": "Golden vectors for planAlerts (src/domain/alerts.ts) and AlertCore.swift. Expected values are written by hand from the rules, not generated. Times are UTC ISO-8601.",
+ "cases": [
+  {
+   "name": "gig defaults, far ahead",
+   "run": {
+    "kind": "gig",
+    "plannedStart": "2026-12-05T23:00:00Z",
+    "actualStart": null,
+    "durationMin": 90,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [
+     20,
+     10
+    ],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:00:00Z",
+   "end": "2026-12-06T00:30:00Z",
+   "alerts": [
+    [
+     "pre-20",
+     "2026-12-05T22:40:00Z"
+    ],
+    [
+     "pre-10",
+     "2026-12-05T22:50:00Z"
+    ],
+    [
+     "left-10",
+     "2026-12-06T00:20:00Z"
+    ],
+    [
+     "left-5",
+     "2026-12-06T00:25:00Z"
+    ]
+   ]
+  },
+  {
+   "name": "gig: past pre-start alert is skipped",
+   "run": {
+    "kind": "gig",
+    "plannedStart": "2026-12-05T23:00:00Z",
+    "actualStart": null,
+    "durationMin": 90,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [
+     20,
+     10
+    ],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:45:00Z",
+   "end": "2026-12-06T00:30:00Z",
+   "alerts": [
+    [
+     "pre-10",
+     "2026-12-05T22:50:00Z"
+    ],
+    [
+     "left-10",
+     "2026-12-06T00:20:00Z"
+    ],
+    [
+     "left-5",
+     "2026-12-06T00:25:00Z"
+    ]
+   ]
+  },
+  {
+   "name": "gig: alert exactly at now is not planned",
+   "run": {
+    "kind": "gig",
+    "plannedStart": "2026-12-05T23:00:00Z",
+    "actualStart": null,
+    "durationMin": 90,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [
+     20,
+     10
+    ],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:50:00Z",
+   "end": "2026-12-06T00:30:00Z",
+   "alerts": [
+    [
+     "left-10",
+     "2026-12-06T00:20:00Z"
+    ],
+    [
+     "left-5",
+     "2026-12-06T00:25:00Z"
+    ]
+   ]
+  },
+  {
+   "name": "late start recalculates time-left, cancels pre-start",
+   "run": {
+    "kind": "gig",
+    "plannedStart": "2026-12-05T23:00:00Z",
+    "actualStart": "2026-12-05T23:07:00Z",
+    "durationMin": 90,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [
+     20,
+     10
+    ],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T23:07:00Z",
+   "end": "2026-12-06T00:37:00Z",
+   "alerts": [
+    [
+     "left-10",
+     "2026-12-06T00:27:00Z"
+    ],
+    [
+     "left-5",
+     "2026-12-06T00:32:00Z"
+    ]
+   ]
+  },
+  {
+   "name": "early start",
+   "run": {
+    "kind": "gig",
+    "plannedStart": "2026-12-05T23:00:00Z",
+    "actualStart": "2026-12-05T22:55:00Z",
+    "durationMin": 90,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [
+     20,
+     10
+    ],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:55:00Z",
+   "end": "2026-12-06T00:25:00Z",
+   "alerts": [
+    [
+     "left-10",
+     "2026-12-06T00:15:00Z"
+    ],
+    [
+     "left-5",
+     "2026-12-06T00:20:00Z"
+    ]
+   ]
+  },
+  {
+   "name": "short set: 10-min alert longer than the 8-min set",
+   "run": {
+    "kind": "gig",
+    "plannedStart": "2026-12-05T23:00:00Z",
+    "actualStart": null,
+    "durationMin": 8,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [
+     20,
+     10
+    ],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:00:00Z",
+   "end": "2026-12-05T23:08:00Z",
+   "alerts": [
+    [
+     "pre-20",
+     "2026-12-05T22:40:00Z"
+    ],
+    [
+     "pre-10",
+     "2026-12-05T22:50:00Z"
+    ],
+    [
+     "left-5",
+     "2026-12-05T23:03:00Z"
+    ]
+   ]
+  },
+  {
+   "name": "set exactly 10 min: 10-min alert would fire at the start, skipped",
+   "run": {
+    "kind": "gig",
+    "plannedStart": "2026-12-05T23:00:00Z",
+    "actualStart": null,
+    "durationMin": 10,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [
+     20,
+     10
+    ],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:00:00Z",
+   "end": "2026-12-05T23:10:00Z",
+   "alerts": [
+    [
+     "pre-20",
+     "2026-12-05T22:40:00Z"
+    ],
+    [
+     "pre-10",
+     "2026-12-05T22:50:00Z"
+    ],
+    [
+     "left-5",
+     "2026-12-05T23:05:00Z"
+    ]
+   ]
+  },
+  {
+   "name": "set of 4 min: no time-left alerts",
+   "run": {
+    "kind": "gig",
+    "plannedStart": "2026-12-05T23:00:00Z",
+    "actualStart": null,
+    "durationMin": 4,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [
+     20,
+     10
+    ],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:55:00Z",
+   "end": "2026-12-05T23:04:00Z",
+   "alerts": []
+  },
+  {
+   "name": "quick timer 60: no pre-start alerts",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 60,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [
+     20,
+     10
+    ],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:00:00Z",
+   "end": "2026-12-05T23:00:00Z",
+   "alerts": [
+    [
+     "left-10",
+     "2026-12-05T22:50:00Z"
+    ],
+    [
+     "left-5",
+     "2026-12-05T22:55:00Z"
+    ]
+   ]
+  },
+  {
+   "name": "quick 90, +5 while running",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 90,
+    "adjustMin": 5,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T23:10:00Z",
+   "end": "2026-12-05T23:35:00Z",
+   "alerts": [
+    [
+     "left-10",
+     "2026-12-05T23:25:00Z"
+    ],
+    [
+     "left-5",
+     "2026-12-05T23:30:00Z"
+    ]
+   ]
+  },
+  {
+   "name": "+5 after the 10-min alert fired moves it back into the future (may fire again)",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 60,
+    "adjustMin": 5,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:52:00Z",
+   "end": "2026-12-05T23:05:00Z",
+   "alerts": [
+    [
+     "left-10",
+     "2026-12-05T22:55:00Z"
+    ],
+    [
+     "left-5",
+     "2026-12-05T23:00:00Z"
+    ]
+   ]
+  },
+  {
+   "name": "-5 jumps past the 10-min threshold: skipped, not fired late",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 60,
+    "adjustMin": -5,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:48:00Z",
+   "end": "2026-12-05T22:55:00Z",
+   "alerts": [
+    [
+     "left-5",
+     "2026-12-05T22:50:00Z"
+    ]
+   ]
+  },
+  {
+   "name": "gig +5 before the start moves only the end",
+   "run": {
+    "kind": "gig",
+    "plannedStart": "2026-12-05T23:00:00Z",
+    "actualStart": null,
+    "durationMin": 60,
+    "adjustMin": 5,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [
+     20,
+     10
+    ],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:30:00Z",
+   "end": "2026-12-06T00:05:00Z",
+   "alerts": [
+    [
+     "pre-20",
+     "2026-12-05T22:40:00Z"
+    ],
+    [
+     "pre-10",
+     "2026-12-05T22:50:00Z"
+    ],
+    [
+     "left-10",
+     "2026-12-05T23:55:00Z"
+    ],
+    [
+     "left-5",
+     "2026-12-06T00:00:00Z"
+    ]
+   ]
+  },
+  {
+   "name": "stopped set has no alerts",
+   "run": {
+    "kind": "gig",
+    "plannedStart": "2026-12-05T23:00:00Z",
+    "actualStart": "2026-12-05T23:00:00Z",
+    "durationMin": 90,
+    "adjustMin": 0,
+    "stoppedAt": "2026-12-05T23:30:00Z",
+    "preStartOffsetsMin": [
+     20,
+     10
+    ],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T23:30:00Z",
+   "end": "2026-12-06T00:30:00Z",
+   "alerts": []
+  },
+  {
+   "name": "offsets are de-duplicated and order-independent",
+   "run": {
+    "kind": "quick",
+    "plannedStart": null,
+    "actualStart": "2026-12-05T22:00:00Z",
+    "durationMin": 60,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [],
+    "timeLeftOffsetsMin": [
+     5,
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T22:00:00Z",
+   "end": "2026-12-05T23:00:00Z",
+   "alerts": [
+    [
+     "left-10",
+     "2026-12-05T22:50:00Z"
+    ],
+    [
+     "left-5",
+     "2026-12-05T22:55:00Z"
+    ]
+   ]
+  },
+  {
+   "name": "custom offsets",
+   "run": {
+    "kind": "gig",
+    "plannedStart": "2026-12-05T23:00:00Z",
+    "actualStart": null,
+    "durationMin": 120,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [
+     30
+    ],
+    "timeLeftOffsetsMin": [
+     15,
+     2
+    ]
+   },
+   "now": "2026-12-05T22:00:00Z",
+   "end": "2026-12-06T01:00:00Z",
+   "alerts": [
+    [
+     "pre-30",
+     "2026-12-05T22:30:00Z"
+    ],
+    [
+     "left-15",
+     "2026-12-06T00:45:00Z"
+    ],
+    [
+     "left-2",
+     "2026-12-06T00:58:00Z"
+    ]
+   ]
+  },
+  {
+   "name": "after-midnight set (venue date rolls over)",
+   "run": {
+    "kind": "gig",
+    "plannedStart": "2026-12-06T01:30:00Z",
+    "actualStart": null,
+    "durationMin": 90,
+    "adjustMin": 0,
+    "stoppedAt": null,
+    "preStartOffsetsMin": [
+     20,
+     10
+    ],
+    "timeLeftOffsetsMin": [
+     10,
+     5
+    ]
+   },
+   "now": "2026-12-05T23:00:00Z",
+   "end": "2026-12-06T03:00:00Z",
+   "alerts": [
+    [
+     "pre-20",
+     "2026-12-06T01:10:00Z"
+    ],
+    [
+     "pre-10",
+     "2026-12-06T01:20:00Z"
+    ],
+    [
+     "left-10",
+     "2026-12-06T02:50:00Z"
+    ],
+    [
+     "left-5",
+     "2026-12-06T02:55:00Z"
+    ]
+   ]
+  }
+ ]
+}

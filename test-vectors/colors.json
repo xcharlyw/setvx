@@ -1,0 +1,187 @@
+{
+ "_doc": "Golden vectors for timerPalette/checkColor (src/domain/color.ts) and ColorCore.swift. Generated from the TS implementation after hand-checking the contrast values; the Swift twin must match exactly.",
+ "cases": [
+  {
+   "hex": "#FF3B30",
+   "contrast": 5.92,
+   "check": "ok",
+   "palette": {
+    "full": "#FF3B30",
+    "dim": "#661813",
+    "unlit": "#240807",
+    "label": "#BF2C24",
+    "track": "#380D0B",
+    "background": "#000000"
+   }
+  },
+  {
+   "hex": "#D4FF1A",
+   "contrast": 18.12,
+   "check": "ok",
+   "palette": {
+    "full": "#D4FF1A",
+    "dim": "#55660A",
+    "unlit": "#1E2404",
+    "label": "#9FBF14",
+    "track": "#2F3806",
+    "background": "#000000"
+   }
+  },
+  {
+   "hex": "#FFFFFF",
+   "contrast": 21,
+   "check": "ok",
+   "palette": {
+    "full": "#FFFFFF",
+    "dim": "#666666",
+    "unlit": "#242424",
+    "label": "#BFBFBF",
+    "track": "#383838",
+    "background": "#000000"
+   }
+  },
+  {
+   "hex": "#5AC8FA",
+   "contrast": 11.08,
+   "check": "ok",
+   "palette": {
+    "full": "#5AC8FA",
+    "dim": "#245064",
+    "unlit": "#0D1C23",
+    "label": "#4496BC",
+    "track": "#142C37",
+    "background": "#000000"
+   }
+  },
+  {
+   "hex": "#FFB000",
+   "contrast": 11.46,
+   "check": "ok",
+   "palette": {
+    "full": "#FFB000",
+    "dim": "#664600",
+    "unlit": "#241900",
+    "label": "#BF8400",
+    "track": "#382700",
+    "background": "#000000"
+   }
+  },
+  {
+   "hex": "#FF5FA2",
+   "contrast": 7.41,
+   "check": "ok",
+   "palette": {
+    "full": "#FF5FA2",
+    "dim": "#662641",
+    "unlit": "#240D17",
+    "label": "#BF477A",
+    "track": "#381524",
+    "background": "#000000"
+   }
+  },
+  {
+   "hex": "#B05CFF",
+   "contrast": 5.82,
+   "check": "ok",
+   "palette": {
+    "full": "#B05CFF",
+    "dim": "#462566",
+    "unlit": "#190D24",
+    "label": "#8445BF",
+    "track": "#271438",
+    "background": "#000000"
+   }
+  },
+  {
+   "hex": "#333333",
+   "contrast": 1.66,
+   "check": "tooDark",
+   "palette": {
+    "full": "#333333",
+    "dim": "#141414",
+    "unlit": "#070707",
+    "label": "#262626",
+    "track": "#0B0B0B",
+    "background": "#000000"
+   }
+  },
+  {
+   "hex": "#7F7F7F",
+   "contrast": 5.24,
+   "check": "ok",
+   "palette": {
+    "full": "#7F7F7F",
+    "dim": "#333333",
+    "unlit": "#121212",
+    "label": "#5F5F5F",
+    "track": "#1C1C1C",
+    "background": "#000000"
+   }
+  },
+  {
+   "hex": "#0000FF",
+   "contrast": 2.44,
+   "check": "tooDark",
+   "palette": {
+    "full": "#0000FF",
+    "dim": "#000066",
+    "unlit": "#000024",
+    "label": "#0000BF",
+    "track": "#000038",
+    "background": "#000000"
+   }
+  },
+  {
+   "hex": "#3A3AFF",
+   "contrast": 3.23,
+   "check": "warn",
+   "palette": {
+    "full": "#3A3AFF",
+    "dim": "#171766",
+    "unlit": "#080824",
+    "label": "#2C2CBF",
+    "track": "#0D0D38",
+    "background": "#000000"
+   }
+  },
+  {
+   "hex": "#808000",
+   "contrast": 5.01,
+   "check": "ok",
+   "palette": {
+    "full": "#808000",
+    "dim": "#333300",
+    "unlit": "#121200",
+    "label": "#606000",
+    "track": "#1C1C00",
+    "background": "#000000"
+   }
+  },
+  {
+   "hex": "#d4ff1a",
+   "contrast": 18.12,
+   "check": "ok",
+   "palette": {
+    "full": "#D4FF1A",
+    "dim": "#55660A",
+    "unlit": "#1E2404",
+    "label": "#9FBF14",
+    "track": "#2F3806",
+    "background": "#000000"
+   }
+  },
+  {
+   "hex": "#ABCDEF",
+   "contrast": 12.71,
+   "check": "ok",
+   "palette": {
+    "full": "#ABCDEF",
+    "dim": "#445260",
+    "unlit": "#181D21",
+    "label": "#809AB3",
+    "track": "#262D35",
+    "background": "#000000"
+   }
+  }
+ ]
+}

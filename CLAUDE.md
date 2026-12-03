@@ -15,7 +15,8 @@ iOS 17.0+, watchOS 10.0+. Read `README.md` for the step plan.
 - The owner cannot run Node or Xcode locally. Every command runs in GitHub
   Actions, EAS Build, or the agent's sandbox. Pre-push checks:
   `npx tsc --noEmit`, `npx eslint .`, `npm test`,
-  `npx expo export --platform ios`. Swift only compiles on EAS.
+  `npx expo export --platform ios`. Swift compiles in the `watch` workflow
+  (macOS runner: `swift test` + unsigned watchsimulator build) and on EAS.
 - Actions minutes are a budget: `[skip ci]` on intermediate WIP pushes.
 - `expo install` may not reach api.expo.dev from the sandbox: take versions
   from `node_modules/expo/bundledNativeModules.json`.

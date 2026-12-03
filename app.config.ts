@@ -19,8 +19,9 @@ const config: ExpoConfig = {
   slug: "setvx",
   version: "1.0.0",
   scheme: "setvx",
-  // Setup screens are portrait; booth mode (step 5) unlocks landscape at runtime.
-  orientation: "portrait",
+  // Setup screens lock to portrait at runtime; the timer screen locks to
+  // landscape (either way round). "default" lets iOS allow both.
+  orientation: "default",
   userInterfaceStyle: "dark",
   icon: "./assets/icon.png",
   backgroundColor: "#000000",
@@ -44,6 +45,13 @@ const config: ExpoConfig = {
         // Minimum iOS for SetVX (Expo SDK 58 itself allows 16.4). iOS 17 pairs
         // with watchOS 10, the watch target's minimum.
         ios: { deploymentTarget: "17.0" },
+      },
+    ],
+    [
+      "expo-screen-orientation",
+      {
+        // The app starts in portrait; the timer screen turns landscape.
+        initialOrientation: "PORTRAIT_UP",
       },
     ],
     // Watch app: generates targets/* into the Xcode project at prebuild.

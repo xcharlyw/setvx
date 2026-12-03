@@ -1,0 +1,131 @@
+import { Link } from "expo-router";
+import { useState } from "react";
+import { Linking, Pressable, ScrollView, Text, View } from "react-native";
+
+import { HsvPicker } from "@/components/HsvPicker";
+import { TimerPreview } from "@/components/TimerPreview";
+import { checkColor, contrastOnBlack, hexToHsv, hsvToHex, parseHex, TIMER_COLOR_PRESETS } from "@/domain/color";
+import { playTestPatterns } from "@/lib/alertPatterns";
+import { useTimerColor } from "@/lib/settings";
+
+export default function SettingsScreen() {
+  const [hex, setHex] = useTimerColor();
+  const isPreset = TIMER_COLOR_PRESETS.some((p) => p.hex === hex.toUpperCase());
+  const [customOpen, setCustomOpen] = useState(!isPreset);
+  const [hsv, setHsv] = useState(() => hexToHsv(hex));
+  const [testStep, setTestStep] = useState("");
+  const [testing, setTesting] = useState(false);
+
+  const customHex = hsvToHex(hsv.h, hsv.s, hsv.v);
+  const check = checkColor(customHex);
+  const previewHex = customOpen ? customHex : hex;
+  const contrast = contrastOnBlack(parseHex(customHex)!);
+
+  const runTest = async () => {
+    if (testing) return;
+    setTesting(true);
+    await playTestPatterns(setTestStep);
+    setTesting(false);
+  };
+
+  return (
+    <ScrollView className="flex-1 bg-base" contentContainerClassName="p-5 gap-6 pb-12">
+      <View className="gap-3">
+        <Text className="text-xs font-bold tracking-widest text-muted">TIMER COLOR</Text>
+        <TimerPreview hex={previewHex} />
+        <Text className="text-sm text-muted">
+          Used on the Watch, Always On and the iPhone timer. Digits, dim blink, unlit segments, labels and the progress
+          bar all come from this one color. The background stays black.
+        </Text>
+
+        <View className="flex-row flex-wrap gap-2">
+          {TIMER_COLOR_PRESETS.map((p) => {
+            const selected = !customOpen && p.hex === hex.toUpperCase();
+            return (
+              <Pressable
+                key={p.id}
+                onPress={() => {
+                  setHex(p.hex);
+                  setHsv(hexToHsv(p.hex));
+                  setCustomOpen(false);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                className={`flex-row items-center gap-2 rounded-full border px-3 py-2 ${selected ? "border-accent" : "border-line"}`}
+              >
+                <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: p.hex }} />
+                <Text className="text-fg">{p.name}</Text>
+              </Pressable>
+            );
+          })}
+          <Pressable
+            onPress={() => setCustomOpen(true)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: customOpen }}
+            className={`flex-row items-center gap-2 rounded-full border px-3 py-2 ${customOpen ? "border-accent" : "border-line"}`}
+          >
+            <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: customHex }} />
+            <Text className="text-fg">Custom</Text>
+          </Pressable>
+        </View>
+
+        {customOpen && (
+          <View className="gap-3 rounded-2xl bg-surface p-4">
+            <HsvPicker h={hsv.h} s={hsv.s} v={hsv.v} onChange={setHsv} />
+            <Text className="text-muted">
+              {customHex} · contrast on black {contrast.toFixed(1)}:1
+            </Text>
+            {check === "tooDark" && (
+              <Text className="font-semibold text-danger">Too dark to read on black. Pick a brighter color.</Text>
+            )}
+            {check === "warn" && (
+              <Text className="font-semibold text-accent">Low contrast: may be hard to read in a dark booth.</Text>
+            )}
+            <Pressable
+              disabled={check === "tooDark"}
+              onPress={() => setHex(customHex)}
+              accessibilityRole="button"
+              className={`items-center rounded-xl py-3 ${check === "tooDark" ? "bg-surface-2" : "bg-accent"}`}
+            >
+              <Text className={`font-bold ${check === "tooDark" ? "text-muted" : "text-on-accent"}`}>
+                {hex.toUpperCase() === customHex ? "Custom color in use" : "Use this color"}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+      </View>
+
+      <View className="gap-3">
+        <Text className="text-xs font-bold tracking-widest text-muted">TEST VIBRATION</Text>
+        <Pressable
+          onPress={runTest}
+          disabled={testing}
+          accessibilityRole="button"
+          className="items-center rounded-xl border border-accent py-3"
+        >
+          <Text className="font-bold text-accent">{testing ? testStep || "Playing…" : "Play both alert patterns"}</Text>
+        </Pressable>
+        <Text className="text-sm text-muted">
+          1: set starts soon (da-da … da-da) · 2: time left (buzz buzz buzz). On the Watch: SetVX › Test vibration.
+          Triggering the Watch from here arrives with Watch sync.
+        </Text>
+      </View>
+
+      <View className="gap-1 overflow-hidden rounded-2xl bg-surface">
+        <Link href="/privacy" asChild>
+          <Pressable className="p-4">
+            <Text className="text-fg">Privacy policy</Text>
+          </Pressable>
+        </Link>
+        <Pressable className="p-4" onPress={() => Linking.openURL("mailto:support@soulvx.app")}>
+          <Text className="text-fg">Support · support@soulvx.app</Text>
+        </Pressable>
+        <Link href="/credits" asChild>
+          <Pressable className="p-4">
+            <Text className="text-fg">Credits & licenses</Text>
+          </Pressable>
+        </Link>
+      </View>
+    </ScrollView>
+  );
+}

@@ -1,11 +1,21 @@
 import "../global.css";
 
-import { Stack } from "expo-router";
+import { Stack, usePathname } from "expo-router";
+import * as ScreenOrientation from "expo-screen-orientation";
+import { useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
 
 import { colors } from "@/theme/colors";
 
 export default function RootLayout() {
+  const pathname = usePathname();
+  // Setup screens are portrait; the timer screen locks itself to landscape.
+  useEffect(() => {
+    if (pathname !== "/timer") {
+      ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
+    }
+  }, [pathname]);
+
   return (
     <>
       <StatusBar style="light" />
@@ -18,6 +28,10 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="index" options={{ title: "SetVX" }} />
+        <Stack.Screen name="timer" options={{ headerShown: false, animation: "fade" }} />
+        <Stack.Screen name="settings" options={{ title: "Settings" }} />
+        <Stack.Screen name="credits" options={{ title: "Credits" }} />
+        <Stack.Screen name="privacy" options={{ title: "Privacy" }} />
       </Stack>
     </>
   );
