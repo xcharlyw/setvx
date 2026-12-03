@@ -19,8 +19,8 @@ Minimum OS: **iOS 17.0**, **watchOS 10.0**. Built with Xcode 27 on EAS
 | --- | --- | --- |
 | 1 | Plan | done |
 | 2 | Empty watch app on a real watch | done |
-| 3 | Countdown, font, colors, alerts, quick timer, ±5, test vibration, iPhone timer | **in test** |
-| 4 | Gigs and Rekordbox import | – |
+| 3 | Countdown, font, colors, alerts, quick timer, ±5, test vibration, iPhone timer | done |
+| 4 | Gigs and Rekordbox import | **in test** |
 | 5 | Track plan, booth mode, sync | – |
 | 6 | Tests, icon, TestFlight | – |
 
@@ -68,12 +68,38 @@ Everything runs on GitHub Actions and EAS Build:
   down can show 0:00 for up to a minute before the overtime count appears.
 - At most 64 pending notifications per app (SetVX uses up to six).
 
+## Gigs and time zones
+
+A gig stores its start as a **UTC instant plus the venue's IANA zone**
+(`src/domain/time.ts`). The form shows venue time, adds the iPhone's time when
+its offset differs, and labels 00:00–05:59 starts as "Night of Fri → Sat".
+A start inside a DST gap (e.g. 02:30 on 29 Mar 2026 in Berlin) is refused; a
+start that happens twice (02:30 on 25 Oct 2026) must be chosen explicitly.
+
+## Rekordbox import
+
+Rekordbox: *File › Export Collection in xml format*. On the iPhone: Library ›
+Import, or tap the file in Files and choose *Open in SetVX*.
+
+- The XML is streamed in 256 KB chunks (`src/lib/rekordboxFile.ts` →
+  `src/domain/rekordbox.ts`), so large collections don't freeze the app.
+- Choose playlists → preview (new / updated / unchanged / kept) → import.
+- No duplicates: a track matches by file location, then by
+  artist | title | length. Tracks edited in SetVX keep the user's version.
+- A playlist is identified by its folder path; re-importing replaces its
+  contents. Gigs that already have their own plan are **never** changed
+  silently: the result screen asks *Keep my plan* / *Update plan* per gig.
+- Data lives in SQLite (`src/db/`), on the device only. The XML in the
+  app's Inbox is deleted after reading. Never commit a real XML: `*.xml` is
+  ignored except synthetic fixtures in `test/fixtures/`.
+
 ## Project layout
 
 ```
 app/                 Expo Router screens (iPhone)
 src/theme/           setup-screen palette (SoulVX lime #d4ff1a)
-src/domain/          pure TypeScript: time, alerts, Rekordbox parsing (step 3+)
+src/domain/          pure TypeScript: timer, alerts, colors, time zones, Rekordbox parsing
+src/db/              SQLite schema + repositories (tracks, playlists, gigs, plans)
 targets/watch/       SwiftUI watch app (+ DSEG7Classic-Bold.ttf)
 modules/watch-bridge local Expo module, WatchConnectivity (step 5)
 assets/fonts/        DSEG7Classic-Bold.ttf for the iPhone (expo-font plugin)

@@ -1,0 +1,433 @@
+/**
+ * Repositories: every read and write of the SQLite database goes through here.
+ */
+import { fingerprint, planMerge, plansDiffer, type ExistingTrack, type TrackFields } from "@/domain/library";
+import { playlistKey, playlistPathLabel, type RbLibrary } from "@/domain/rekordbox";
+
+import { db, notifyChanged } from "./db";
+
+// ---------- Tracks ----------
+
+export interface Track extends TrackFields {
+  id: number;
+  location: string | null;
+  source: "rekordbox" | "manual";
+  locallyEdited: boolean;
+}
+
+interface TrackRow {
+  id: number;
+  title: string;
+  artist: string;
+  bpm: number | null;
+  musical_key: string | null;
+  duration_sec: number | null;
+  location: string | null;
+  source: "rekordbox" | "manual";
+  locally_edited: number;
+  fingerprint: string;
+}
+
+const TRACK_COLS = "t.id, t.title, t.artist, t.bpm, t.musical_key, t.duration_sec, t.location, t.source, t.locally_edited, t.fingerprint";
+
+function toTrack(r: TrackRow): Track {
+  return {
+    id: r.id,
+    title: r.title,
+    artist: r.artist,
+    bpm: r.bpm,
+    key: r.musical_key,
+    durationSec: r.duration_sec,
+    location: r.location,
+    source: r.source,
+    locallyEdited: r.locally_edited === 1,
+  };
+}
+
+export function listTracks(search = ""): Track[] {
+  const q = search.trim();
+  if (!q) return db().getAllSync<TrackRow>(`SELECT ${TRACK_COLS} FROM tracks t ORDER BY t.artist COLLATE NOCASE, t.title COLLATE NOCASE`).map(toTrack);
+  const like = `%${q.replace(/[\\%_]/g, (c) => "\\" + c)}%`;
+  return db()
+    .getAllSync<TrackRow>(
+      `SELECT ${TRACK_COLS} FROM tracks t WHERE t.title LIKE ? ESCAPE '\\' OR t.artist LIKE ? ESCAPE '\\' OR t.musical_key = ?
+       ORDER BY t.artist COLLATE NOCASE, t.title COLLATE NOCASE`,
+      like,
+      like,
+      q.toUpperCase(),
+    )
+    .map(toTrack);
+}
+
+export function countTracks(): number {
+  return db().getFirstSync<{ n: number }>("SELECT COUNT(*) AS n FROM tracks")?.n ?? 0;
+}
+
+export function getTrack(id: number): Track | null {
+  const r = db().getFirstSync<TrackRow>(`SELECT ${TRACK_COLS} FROM tracks t WHERE t.id = ?`, id);
+  return r ? toTrack(r) : null;
+}
+
+/** Manual add (id null) or edit. Editing an imported track marks it as locally edited. */
+export function saveTrack(id: number | null, f: TrackFields): number {
+  const now = Date.now();
+  const fp = fingerprint(f);
+  if (id == null) {
+    const r = db().runSync(
+      `INSERT INTO tracks (fingerprint, title, artist, bpm, musical_key, duration_sec, location, source, locally_edited, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, NULL, 'manual', 1, ?, ?)`,
+      fp,
+      f.title,
+      f.artist,
+      f.bpm,
+      f.key,
+      f.durationSec,
+      now,
+      now,
+    );
+    notifyChanged();
+    return r.lastInsertRowId;
+  }
+  db().runSync(
+    `UPDATE tracks SET fingerprint = ?, title = ?, artist = ?, bpm = ?, musical_key = ?, duration_sec = ?, locally_edited = 1, updated_at = ? WHERE id = ?`,
+    fp,
+    f.title,
+    f.artist,
+    f.bpm,
+    f.key,
+    f.durationSec,
+    now,
+    id,
+  );
+  notifyChanged();
+  return id;
+}
+
+export function trackUsage(id: number): { gigs: number; playlists: number } {
+  const g = db().getFirstSync<{ n: number }>("SELECT COUNT(DISTINCT gig_id) AS n FROM gig_tracks WHERE track_id = ?", id)?.n ?? 0;
+  const p = db().getFirstSync<{ n: number }>("SELECT COUNT(DISTINCT playlist_id) AS n FROM playlist_tracks WHERE track_id = ?", id)?.n ?? 0;
+  return { gigs: g, playlists: p };
+}
+
+export function deleteTrack(id: number) {
+  db().runSync("DELETE FROM tracks WHERE id = ?", id);
+  notifyChanged();
+}
+
+// ---------- Playlists ----------
+
+export interface Playlist {
+  id: number;
+  name: string;
+  pathLabel: string;
+  trackCount: number;
+  importedAt: number;
+}
+
+export function listPlaylists(): Playlist[] {
+  return db()
+    .getAllSync<{ id: number; name: string; path_label: string; imported_at: number; n: number }>(
+      `SELECT p.id, p.name, p.path_label, p.imported_at, (SELECT COUNT(*) FROM playlist_tracks pt WHERE pt.playlist_id = p.id) AS n
+       FROM playlists p ORDER BY p.path_label COLLATE NOCASE`,
+    )
+    .map((r) => ({ id: r.id, name: r.name, pathLabel: r.path_label, trackCount: r.n, importedAt: r.imported_at }));
+}
+
+export function playlistTrackIds(playlistId: number): number[] {
+  return db()
+    .getAllSync<{ track_id: number }>("SELECT track_id FROM playlist_tracks WHERE playlist_id = ? ORDER BY position", playlistId)
+    .map((r) => r.track_id);
+}
+
+export function playlistTracks(playlistId: number): Track[] {
+  return db()
+    .getAllSync<TrackRow>(
+      `SELECT ${TRACK_COLS} FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id WHERE pt.playlist_id = ? ORDER BY pt.position`,
+      playlistId,
+    )
+    .map(toTrack);
+}
+
+export function deletePlaylist(id: number) {
+  db().runSync("DELETE FROM playlists WHERE id = ?", id);
+  notifyChanged();
+}
+
+// ---------- Gigs ----------
+
+export interface Gig {
+  id: number;
+  club: string;
+  startUtcMs: number;
+  zone: string;
+  localDate: string;
+  localTime: string;
+  lengthMin: number;
+  preOffsetsMin: number[];
+  leftOffsetsMin: number[];
+  playlistId: number | null;
+  planCount: number;
+}
+
+export type GigInput = Omit<Gig, "id" | "planCount">;
+
+interface GigRow {
+  id: number;
+  club: string;
+  start_utc_ms: number;
+  zone: string;
+  local_date: string;
+  local_time: string;
+  length_min: number;
+  pre_offsets: string;
+  left_offsets: string;
+  playlist_id: number | null;
+  n: number;
+}
+
+function offsets(json: string): number[] {
+  try {
+    const v = JSON.parse(json);
+    return Array.isArray(v) ? v.filter((x) => Number.isInteger(x) && x > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
+function toGig(r: GigRow): Gig {
+  return {
+    id: r.id,
+    club: r.club,
+    startUtcMs: r.start_utc_ms,
+    zone: r.zone,
+    localDate: r.local_date,
+    localTime: r.local_time,
+    lengthMin: r.length_min,
+    preOffsetsMin: offsets(r.pre_offsets),
+    leftOffsetsMin: offsets(r.left_offsets),
+    playlistId: r.playlist_id,
+    planCount: r.n,
+  };
+}
+
+const GIG_SELECT = `SELECT g.*, (SELECT COUNT(*) FROM gig_tracks gt WHERE gt.gig_id = g.id) AS n FROM gigs g`;
+
+export function listGigs(): Gig[] {
+  return db().getAllSync<GigRow>(`${GIG_SELECT} ORDER BY g.start_utc_ms`).map(toGig);
+}
+
+export function getGig(id: number): Gig | null {
+  const r = db().getFirstSync<GigRow>(`${GIG_SELECT} WHERE g.id = ?`, id);
+  return r ? toGig(r) : null;
+}
+
+export function saveGig(id: number | null, g: GigInput): number {
+  const now = Date.now();
+  const args = [
+    g.club.trim(),
+    g.startUtcMs,
+    g.zone,
+    g.localDate,
+    g.localTime,
+    g.lengthMin,
+    JSON.stringify(g.preOffsetsMin),
+    JSON.stringify(g.leftOffsetsMin),
+    g.playlistId,
+  ] as const;
+  let gigId = id;
+  if (gigId == null) {
+    gigId = db().runSync(
+      `INSERT INTO gigs (club, start_utc_ms, zone, local_date, local_time, length_min, pre_offsets, left_offsets, playlist_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ...args,
+      now,
+      now,
+    ).lastInsertRowId;
+  } else {
+    db().runSync(
+      `UPDATE gigs SET club = ?, start_utc_ms = ?, zone = ?, local_date = ?, local_time = ?, length_min = ?, pre_offsets = ?, left_offsets = ?, playlist_id = ?, updated_at = ?
+       WHERE id = ?`,
+      ...args,
+      now,
+      gigId,
+    );
+  }
+  notifyChanged();
+  return gigId;
+}
+
+export function deleteGig(id: number) {
+  db().runSync("DELETE FROM gigs WHERE id = ?", id);
+  notifyChanged();
+}
+
+export function gigTrackIds(gigId: number): number[] {
+  return db()
+    .getAllSync<{ track_id: number }>("SELECT track_id FROM gig_tracks WHERE gig_id = ? ORDER BY position", gigId)
+    .map((r) => r.track_id);
+}
+
+export function gigTracks(gigId: number): Track[] {
+  return db()
+    .getAllSync<TrackRow>(`SELECT ${TRACK_COLS} FROM gig_tracks gt JOIN tracks t ON t.id = gt.track_id WHERE gt.gig_id = ? ORDER BY gt.position`, gigId)
+    .map(toTrack);
+}
+
+function writePlan(gigId: number, trackIds: readonly number[]) {
+  const d = db();
+  d.runSync("DELETE FROM gig_tracks WHERE gig_id = ?", gigId);
+  const stmt = d.prepareSync("INSERT INTO gig_tracks (gig_id, position, track_id) VALUES (?, ?, ?)");
+  try {
+    trackIds.forEach((t, i) => stmt.executeSync(gigId, i, t));
+  } finally {
+    stmt.finalizeSync();
+  }
+}
+
+export function setGigPlan(gigId: number, trackIds: readonly number[]) {
+  db().withTransactionSync(() => writePlan(gigId, trackIds));
+  notifyChanged();
+}
+
+// ---------- Rekordbox import ----------
+
+export interface ImportPreview {
+  tracks: { insert: number; update: number; same: number; keptLocal: number };
+  playlists: { name: string; pathLabel: string; trackCount: number; missing: number; isNew: boolean }[];
+}
+
+function existingTracks(): ExistingTrack[] {
+  return db()
+    .getAllSync<TrackRow>(`SELECT ${TRACK_COLS} FROM tracks t`)
+    .map((r) => ({ ...toTrack(r), fingerprint: r.fingerprint }));
+}
+
+function selected(lib: RbLibrary, keys: ReadonlySet<string>) {
+  const playlists = lib.playlists.filter((p) => keys.has(playlistKey(p.path)));
+  const seen = new Set<string>();
+  const incoming = [];
+  for (const p of playlists) {
+    for (const id of p.trackIds) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const t = lib.tracks.get(id);
+      if (t) incoming.push(t);
+    }
+  }
+  return { playlists, incoming };
+}
+
+export function previewImport(lib: RbLibrary, keys: ReadonlySet<string>): ImportPreview {
+  const { playlists, incoming } = selected(lib, keys);
+  const plan = planMerge(existingTracks(), incoming);
+  const known = new Set(db().getAllSync<{ rb_key: string }>("SELECT rb_key FROM playlists").map((r) => r.rb_key));
+  return {
+    tracks: plan.counts,
+    playlists: playlists.map((p) => ({
+      name: p.name,
+      pathLabel: playlistPathLabel(p.path),
+      trackCount: p.trackIds.length,
+      missing: p.missing,
+      isNew: !known.has(playlistKey(p.path)),
+    })),
+  };
+}
+
+export interface AffectedGig {
+  gigId: number;
+  club: string;
+  playlistName: string;
+  oldCount: number;
+  newTrackIds: number[];
+}
+
+export interface ImportResult {
+  tracks: ImportPreview["tracks"];
+  playlistsNew: number;
+  playlistsUpdated: number;
+  /** Gigs whose plan was filled automatically (they had no plan yet). */
+  filledGigs: number;
+  /** Gigs with their own plan that differs from the re-imported playlist: ask. */
+  affectedGigs: AffectedGig[];
+}
+
+/**
+ * Imports the chosen playlists and their tracks in one transaction.
+ * Gig plans are never overwritten here: a gig that already has a plan and
+ * uses a re-imported playlist is returned in `affectedGigs` for the UI to ask.
+ */
+export function applyImport(lib: RbLibrary, keys: ReadonlySet<string>): ImportResult {
+  const { playlists, incoming } = selected(lib, keys);
+  const d = db();
+  const now = Date.now();
+  const plan = planMerge(existingTracks(), incoming);
+  let playlistsNew = 0;
+  let playlistsUpdated = 0;
+  let filledGigs = 0;
+  const affectedGigs: AffectedGig[] = [];
+
+  d.withTransactionSync(() => {
+    const insert = d.prepareSync(
+      `INSERT INTO tracks (fingerprint, title, artist, bpm, musical_key, duration_sec, location, source, locally_edited, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'rekordbox', 0, ?, ?)`,
+    );
+    const update = d.prepareSync(
+      `UPDATE tracks SET fingerprint = ?, title = ?, artist = ?, bpm = ?, musical_key = ?, duration_sec = ?, location = ?, updated_at = ? WHERE id = ?`,
+    );
+    const ids: number[] = [];
+    try {
+      for (const a of plan.actions) {
+        if (a.kind === "insert") {
+          const t = a.incoming;
+          ids.push(insert.executeSync(a.fingerprint, t.title, t.artist, t.bpm, t.key, t.durationSec, t.location, now, now).lastInsertRowId);
+        } else if (a.kind === "update") {
+          const t = a.incoming;
+          update.executeSync(a.fingerprint, t.title, t.artist, t.bpm, t.key, t.durationSec, t.location, now, a.id);
+          ids.push(a.id);
+        } else {
+          ids.push(a.id);
+        }
+      }
+    } finally {
+      insert.finalizeSync();
+      update.finalizeSync();
+    }
+
+    const addEntry = d.prepareSync("INSERT INTO playlist_tracks (playlist_id, position, track_id) VALUES (?, ?, ?)");
+    try {
+      for (const p of playlists) {
+        const key = playlistKey(p.path);
+        const label = playlistPathLabel(p.path);
+        const found = d.getFirstSync<{ id: number }>("SELECT id FROM playlists WHERE rb_key = ?", key);
+        let pid: number;
+        if (found) {
+          pid = found.id;
+          d.runSync("UPDATE playlists SET name = ?, path_label = ?, imported_at = ? WHERE id = ?", p.name, label, now, pid);
+          d.runSync("DELETE FROM playlist_tracks WHERE playlist_id = ?", pid);
+          playlistsUpdated++;
+        } else {
+          pid = d.runSync("INSERT INTO playlists (rb_key, name, path_label, imported_at) VALUES (?, ?, ?, ?)", key, p.name, label, now).lastInsertRowId;
+          playlistsNew++;
+        }
+        const trackIds = p.trackIds.map((rbId) => ids[plan.byTrackId.get(rbId)!]);
+        trackIds.forEach((tid, i) => addEntry.executeSync(pid, i, tid));
+
+        for (const g of d.getAllSync<{ id: number; club: string }>("SELECT id, club FROM gigs WHERE playlist_id = ?", pid)) {
+          const current = gigTrackIds(g.id);
+          if (current.length === 0) {
+            if (trackIds.length) {
+              writePlan(g.id, trackIds);
+              filledGigs++;
+            }
+          } else if (plansDiffer(current, trackIds)) {
+            affectedGigs.push({ gigId: g.id, club: g.club, playlistName: p.name, oldCount: current.length, newTrackIds: trackIds });
+          }
+        }
+      }
+    } finally {
+      addEntry.finalizeSync();
+    }
+  });
+  notifyChanged();
+  return { tracks: plan.counts, playlistsNew, playlistsUpdated, filledGigs, affectedGigs };
+}

@@ -34,6 +34,17 @@ const config: ExpoConfig = {
     infoPlist: {
       // No networking at all, so nothing beyond export-exempt encryption.
       ITSAppUsesNonExemptEncryption: false,
+      // "Open in SetVX" for Rekordbox XML exports (Files, AirDrop, Mail).
+      // iOS copies the file into the app's Inbox; it is read and deleted.
+      CFBundleDocumentTypes: [
+        {
+          CFBundleTypeName: "Rekordbox XML",
+          CFBundleTypeRole: "Viewer",
+          LSHandlerRank: "Alternate",
+          LSItemContentTypes: ["public.xml"],
+        },
+      ],
+      LSSupportsOpeningDocumentsInPlace: false,
     },
   },
 
