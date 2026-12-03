@@ -1,0 +1,79 @@
+import type { ExpoConfig } from "expo/config";
+
+/**
+ * SetVX: DJ Set Timer — dynamic Expo config.
+ *
+ * No secrets live here, and the app has none: no backend, no API keys, no
+ * analytics. All data stays on the device.
+ *
+ * EAS project id: the GitHub workflow resolves it (`eas init`) and exports
+ * EAS_PROJECT_ID, but EAS's build servers evaluate this file again WITHOUT
+ * that variable. Paste the id printed by the first workflow run into
+ * EAS_PROJECT_ID_FALLBACK below (it is not a secret) so every build has it.
+ */
+const EAS_PROJECT_ID_FALLBACK = "";
+const easProjectId = process.env.EAS_PROJECT_ID || EAS_PROJECT_ID_FALLBACK || undefined;
+
+const config: ExpoConfig = {
+  name: "SetVX",
+  slug: "setvx",
+  version: "1.0.0",
+  scheme: "setvx",
+  // Setup screens are portrait; booth mode (step 5) unlocks landscape at runtime.
+  orientation: "portrait",
+  userInterfaceStyle: "dark",
+  icon: "./assets/icon.png",
+  backgroundColor: "#000000",
+
+  ios: {
+    bundleIdentifier: "app.soulvx.setvx",
+    // iPhone only (no iPad layout, no 13" screenshots needed).
+    supportsTablet: false,
+    userInterfaceStyle: "dark",
+    infoPlist: {
+      // No networking at all, so nothing beyond export-exempt encryption.
+      ITSAppUsesNonExemptEncryption: false,
+    },
+  },
+
+  plugins: [
+    "expo-router",
+    [
+      "expo-build-properties",
+      {
+        // Minimum iOS for SetVX (Expo SDK 58 itself allows 16.4). iOS 17 pairs
+        // with watchOS 10, the watch target's minimum.
+        ios: { deploymentTarget: "17.0" },
+      },
+    ],
+    // Watch app: generates targets/* into the Xcode project at prebuild.
+    "@bacons/apple-targets",
+    [
+      "expo-font",
+      {
+        // Embedded natively, so the timer digits never wait for a JS font load.
+        fonts: ["./assets/fonts/DSEG7Classic-Bold.ttf"],
+      },
+    ],
+    [
+      "expo-splash-screen",
+      {
+        image: "./assets/splash-icon.png",
+        imageWidth: 160,
+        resizeMode: "contain",
+        backgroundColor: "#000000",
+      },
+    ],
+  ],
+
+  experiments: {
+    typedRoutes: true,
+  },
+
+  extra: {
+    router: {},
+    ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
+  },
+};
+
+export default config;

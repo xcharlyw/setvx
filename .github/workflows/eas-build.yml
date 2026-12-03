@@ -1,0 +1,143 @@
+name: eas-build
+
+# iOS cloud builds (iPhone app + Apple Watch app), started from the GitHub web
+# UI: Actions -> eas-build -> "Run workflow". Nothing runs on your machine.
+#
+# Required repo secret:
+#   EXPO_TOKEN        expo.dev -> account settings -> Access tokens
+#
+# Signing for real devices (Apple Developer Program), App Store Connect API key:
+#   secrets   ASC_API_KEY_P8 (the .p8 file's full text), ASC_KEY_ID, ASC_ISSUER_ID
+#   variables APPLE_TEAM_ID, APPLE_TEAM_TYPE (INDIVIDUAL unless enrolled as a
+#             company), ASC_APP_ID (the app's Apple ID, for the TestFlight upload)
+# With those, EAS creates and renews the certificate and BOTH provisioning
+# profiles (app.soulvx.setvx and app.soulvx.setvx.watch) itself.
+#
+# Optional repo variables:
+#   EXPO_ACCOUNT      expo.dev account name; only for the very first run.
+#   EAS_PROJECT_ID    the project's UUID, once known (also paste it into
+#                     EAS_PROJECT_ID_FALLBACK in app.config.ts).
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "EAS build profile"
+        required: true
+        default: "production"
+        type: choice
+        options: [production, preview, development]
+      testflight:
+        description: "Upload to TestFlight (production profile only)"
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      # A dynamic app.config.ts is one `eas init` cannot write back into, so
+      # the id is resolved here and handed on through GITHUB_ENV.
+      - name: Resolve EAS project
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_PROJECT_ID_VAR: ${{ vars.EAS_PROJECT_ID }}
+          EXPO_ACCOUNT: ${{ vars.EXPO_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          if [ -n "${EAS_PROJECT_ID_VAR}" ]; then
+            echo "EAS_PROJECT_ID=${EAS_PROJECT_ID_VAR}" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          if [ -n "${EXPO_ACCOUNT}" ]; then
+            OUTPUT=$(eas init --account "${EXPO_ACCOUNT}" --non-interactive --json 2>&1 || true)
+          else
+            OUTPUT=$(eas init --non-interactive --json 2>&1 || true)
+          fi
+          echo "$OUTPUT"
+          PROJECT_ID=$(printf '%s' "$OUTPUT" \
+            | grep -Eio '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' \
+            | head -n1 || true)
+          if [ -z "${PROJECT_ID}" ]; then
+            echo "::error::Could not determine the EAS project id. Set the EXPO_ACCOUNT variable, or create the project on expo.dev and set EAS_PROJECT_ID."
+            exit 1
+          fi
+          echo "EAS_PROJECT_ID=${PROJECT_ID}" >> "$GITHUB_ENV"
+          echo "::notice::EAS project id is ${PROJECT_ID} — save it as the EAS_PROJECT_ID variable and in app.config.ts (EAS_PROJECT_ID_FALLBACK)."
+
+      - name: App Store Connect API key
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_TEAM_TYPE: ${{ vars.APPLE_TEAM_TYPE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ASC_API_KEY_P8}" ]; then
+            echo "::error::No ASC_API_KEY_P8 secret — device builds need the App Store Connect API key."
+            exit 1
+          fi
+          KEY_PATH="${RUNNER_TEMP}/asc-api-key.p8"
+          printf '%s\n' "${ASC_API_KEY_P8}" > "${KEY_PATH}"
+          chmod 600 "${KEY_PATH}"
+          {
+            echo "EXPO_ASC_API_KEY_PATH=${KEY_PATH}"
+            echo "EXPO_ASC_KEY_ID=${ASC_KEY_ID}"
+            echo "EXPO_ASC_ISSUER_ID=${ASC_ISSUER_ID}"
+            echo "EXPO_APPLE_TEAM_ID=${APPLE_TEAM_ID}"
+            echo "EXPO_APPLE_TEAM_TYPE=${APPLE_TEAM_TYPE:-INDIVIDUAL}"
+          } >> "${GITHUB_ENV}"
+
+      # `eas build --non-interactive` never creates a distribution certificate,
+      # only reuses one. The interactive path does, authenticating with the
+      # ASC key above — so run it under a pseudo-terminal, answering "y" once a
+      # second (a batch piped up front is swallowed by the first prompt). A
+      # quick no-op once the certificate and both profiles exist.
+      - name: iOS credentials (create if missing)
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          ( while sleep 1; do printf 'y\n'; done ) | timeout 600 script -qe -E never -c \
+            "eas credentials:configure-build --platform ios --profile ${{ inputs.profile }}" \
+            /dev/null
+
+      - name: EAS Build
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas build --platform ios --profile ${{ inputs.profile }} --non-interactive
+
+      # The ASC key and app id are filled into eas.json on the runner only, so
+      # the repo never carries a path to a key file.
+      - name: Upload to TestFlight
+        if: inputs.testflight && inputs.profile == 'production'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          ASC_APP_ID: ${{ vars.ASC_APP_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ASC_APP_ID}" ]; then
+            echo "::error::TestFlight upload needs the ASC_APP_ID variable (App Store Connect -> the app -> App Information -> Apple ID)."
+            exit 1
+          fi
+          jq --arg path "${EXPO_ASC_API_KEY_PATH}" --arg key "${EXPO_ASC_KEY_ID}" \
+             --arg issuer "${EXPO_ASC_ISSUER_ID}" --arg app "${ASC_APP_ID}" \
+            '.submit.production.ios = {ascApiKeyPath: $path, ascApiKeyId: $key, ascApiKeyIssuerId: $issuer, ascAppId: $app}' \
+            eas.json > eas.json.tmp && mv eas.json.tmp eas.json
+          # --no-wait: the upload runs on Expo's servers; waiting only burns minutes.
+          eas submit --platform ios --profile production --latest --non-interactive --no-wait

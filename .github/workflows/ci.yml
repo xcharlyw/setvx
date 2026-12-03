@@ -1,0 +1,54 @@
+name: ci
+
+# The correctness gate: the owner builds nothing locally. Typecheck, lint,
+# unit tests and a real iOS JS bundle (catches Babel/Metro/NativeWind breakage
+# that tsc cannot see). Native/Swift code is only compiled by EAS Build.
+#
+# Actions minutes are a budget: put [skip ci] in a commit message for a
+# genuinely intermediate WIP push.
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npx eslint .
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Bundle iOS (build gate)
+        env:
+          EXPO_NO_TELEMETRY: "1"
+        run: npx expo export --platform ios --output-dir dist-ios
+
+      - name: Prebuild iOS (watch target wiring)
+        env:
+          EXPO_NO_TELEMETRY: "1"
+          CI: "1"
+        run: |
+          npx expo prebuild -p ios --no-install --clean
+          grep -q 'PRODUCT_BUNDLE_IDENTIFIER = app.soulvx.setvx.watch;' ios/SetVX.xcodeproj/project.pbxproj
+          grep -q 'DSEG7Classic-Bold.ttf' ios/SetVX/Info.plist
+          grep -q 'DSEG7Classic-Bold.ttf' targets/watch/Info.plist
