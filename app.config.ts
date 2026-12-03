@@ -11,7 +11,7 @@ import type { ExpoConfig } from "expo/config";
  * that variable. Paste the id printed by the first workflow run into
  * EAS_PROJECT_ID_FALLBACK below (it is not a secret) so every build has it.
  */
-const EAS_PROJECT_ID_FALLBACK = "";
+const EAS_PROJECT_ID_FALLBACK = "c608fe39-5370-4525-82bd-db534e66dbae";
 const easProjectId = process.env.EAS_PROJECT_ID || EAS_PROJECT_ID_FALLBACK || undefined;
 
 const config: ExpoConfig = {
