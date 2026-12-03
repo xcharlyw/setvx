@@ -16,9 +16,10 @@ struct ContentView: View {
 
   var body: some View {
     GeometryReader { geo in
-      // "88:88" is 5 glyphs wide in DSEG7; ~0.29 x width fills the screen
-      // on every case size without clipping.
-      let size = geo.size.width * 0.29
+      // "88:88" in DSEG7 is 3.464 em wide. 0.26 x width makes it ~90% of the
+      // screen width on every case size (44 mm SE: 184 pt -> 48 pt font,
+      // 166 pt of digits), leaving a margin instead of touching the bezel.
+      let size = geo.size.width * 0.26
       VStack(spacing: 6) {
         Text("SetVX")
           .font(.headline)
