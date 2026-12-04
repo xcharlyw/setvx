@@ -15,7 +15,7 @@ module.exports = {
   name: "SetVXComplication",
   displayName: "SetVX",
   // Must start with the watch app's bundle id.
-  bundleIdentifier: "app.soulvx.setvx.watch.complication",
+  bundleIdentifier: "app.soulvx.setvx.watch.widgets",
   deploymentTarget: "10.0",
   colors: {
     $accent: "#d4ff1a",
