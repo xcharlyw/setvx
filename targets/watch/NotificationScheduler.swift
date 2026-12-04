@@ -8,7 +8,9 @@ import UserNotifications
 /// - The haptic is the system notification haptic, not a custom pattern;
 ///   the two kinds differ by title, text and category.
 /// - At most 64 pending notifications per app (SetVX uses up to ~6).
-/// - Focus / Do Not Disturb / Sleep and Theater mode can silence them.
+/// - They are Time Sensitive (entitlement + interruptionLevel), so Focus
+///   lets them through unless the user turned Time Sensitive off for SetVX.
+///   Sleep and Theater mode can still silence them.
 /// - With the screen on and SetVX frontmost, the app plays its own
 ///   pattern instead (the banner is suppressed in AppDelegate).
 enum NotificationScheduler {
@@ -38,6 +40,7 @@ enum NotificationScheduler {
         content.sound = .default
         content.categoryIdentifier = alert.kind == .preStart ? categoryPreStart : categoryTimeLeft
         content.threadIdentifier = "setvx.timer"
+        content.interruptionLevel = .timeSensitive
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
         center.add(UNNotificationRequest(identifier: idPrefix + alert.id, content: content, trigger: trigger))
       }
