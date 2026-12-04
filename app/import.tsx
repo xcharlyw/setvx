@@ -84,7 +84,7 @@ export default function ImportScreen() {
   }, [file]);
 
   const pick = async () => {
-    const res = await DocumentPicker.getDocumentAsync({ type: ["public.xml", "text/xml", "application/xml"], copyToCacheDirectory: true });
+    const res = await DocumentPicker.getDocumentAsync({ type: ["public.xml", "text/xml", "application/xml", "public.plain-text", "text/plain"], copyToCacheDirectory: true });
     if (res.canceled || !res.assets?.length) return;
     const asset = res.assets[0];
     setStage({ kind: "reading", progress: 0, name: asset.name });
@@ -105,11 +105,12 @@ export default function ImportScreen() {
         ) : null}
         <Text className="text-base text-fg">Bring your playlists over from Rekordbox:</Text>
         <Text className="text-muted">
-          1. In Rekordbox on your computer: File › Export Collection in xml format.{"\n"}
+          1. In Rekordbox on your computer: File › Export Collection in xml format (all playlists), or right-click one playlist › Export a
+          playlist to a file › text (.txt).{"\n"}
           2. Put the file on this iPhone (AirDrop, iCloud Drive, Files…).{"\n"}
           3. Choose it below, or tap it in Files and pick “Open in SetVX”.
         </Text>
-        <Button label={stage.kind === "error" ? "Choose another file" : "Choose Rekordbox XML"} onPress={pick} />
+        <Button label={stage.kind === "error" ? "Choose another file" : "Choose Rekordbox file"} onPress={pick} />
         <Text className="text-xs text-muted">
           Only title, artist, BPM, key, length and playlist order are read. The file stays on this iPhone and is never uploaded.
         </Text>

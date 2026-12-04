@@ -121,6 +121,10 @@ Outlook; Google is added in iOS Settings, SetVX never signs in anywhere).
 Rekordbox: *File › Export Collection in xml format*. On the iPhone: Library ›
 Import, or tap the file in Files and choose *Open in SetVX*.
 
+- Also a single **playlist export as text**: in Rekordbox right-click a
+  playlist › Export a playlist to a file › .txt (tab-separated, UTF-16).
+  Columns are mapped by header name (`src/domain/rekordboxTxt.ts`); the
+  file name becomes the playlist name. Same preview / no-duplicates flow.
 - The XML is streamed in 256 KB chunks (`src/lib/rekordboxFile.ts` →
   `src/domain/rekordbox.ts`), so large collections don't freeze the app.
 - Choose playlists → preview (new / updated / unchanged / kept) → import.

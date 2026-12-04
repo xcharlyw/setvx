@@ -43,6 +43,13 @@ const config: ExpoConfig = {
           LSHandlerRank: "Alternate",
           LSItemContentTypes: ["public.xml"],
         },
+        {
+          // Rekordbox playlist export (right-click a playlist › Export › .txt).
+          CFBundleTypeName: "Rekordbox playlist (text)",
+          CFBundleTypeRole: "Viewer",
+          LSHandlerRank: "Alternate",
+          LSItemContentTypes: ["public.plain-text", "public.utf16-plain-text"],
+        },
       ],
       LSSupportsOpeningDocumentsInPlace: false,
     },
