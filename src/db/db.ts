@@ -61,6 +61,15 @@ const MIGRATIONS: string[] = [
   CREATE INDEX gig_tracks_track ON gig_tracks(track_id);
   CREATE INDEX playlist_tracks_track ON playlist_tracks(track_id);
   `,
+  // 2: gigs mirrored from the iPhone Calendar (src/domain/calendarSync.ts).
+  `
+  ALTER TABLE gigs ADD COLUMN cal_key TEXT;
+  ALTER TABLE gigs ADD COLUMN cal_calendar_id TEXT;
+  ALTER TABLE gigs ADD COLUMN cal_club TEXT;
+  ALTER TABLE gigs ADD COLUMN cal_start_ms INTEGER;
+  ALTER TABLE gigs ADD COLUMN cal_len INTEGER;
+  CREATE INDEX gigs_cal_key ON gigs(cal_key);
+  `,
 ];
 
 let instance: SQLiteDatabase | null = null;
@@ -100,6 +109,9 @@ function subscribe(l: () => void) {
     listeners.delete(l);
   };
 }
+
+/** Called after every database write (e.g. to keep the Watch in step). */
+export const subscribeDbChanges = subscribe;
 
 const cache = new Map<string, { revision: number; value: unknown }>();
 

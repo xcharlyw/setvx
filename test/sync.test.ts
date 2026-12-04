@@ -5,10 +5,12 @@ import { describe, expect, it } from "vitest";
 
 import { endMs } from "../src/domain/timer";
 import {
+  emptyLive,
   encodePhoneState,
   hasLiveChanges,
   MAX_PAYLOAD_BYTES,
   newerLive,
+  pickWatchGig,
   runForGig,
   syncGigFrom,
   type GigSource,
@@ -72,5 +74,27 @@ describe("live state and alerts", () => {
     const plan = planAlerts(run, late);
     expect(plan.map((a) => a.id)).toEqual(["left-10", "left-5"]);
     expect(plan[0].fireAtMs).toBe(late + gig.durationMs - 10 * 60_000);
+  });
+});
+
+describe("pickWatchGig", () => {
+  const M = 60_000;
+  const now = Date.UTC(2026, 11, 12, 20, 0);
+  const g = (id: number, startUtcMs: number, lengthMin = 60) => ({ id, startUtcMs, lengthMin });
+  const none = () => null;
+  it("picks the next upcoming gig", () => {
+    expect(pickWatchGig([g(2, now + 300 * M), g(1, now + 60 * M)], none, now)).toEqual({ gigId: 1, recheckAtMs: now + 180 * M });
+  });
+  it("keeps a running set (and its overtime grace) before the next one", () => {
+    expect(pickWatchGig([g(1, now - 90 * M, 60), g(2, now + 60 * M)], none, now).gigId).toBe(1);
+    expect(pickWatchGig([g(1, now - 130 * M, 60), g(2, now + 60 * M)], none, now).gigId).toBe(2);
+  });
+  it("uses late start and +5 from the live state, and skips stopped sets", () => {
+    const live = (adj: Partial<LiveState>) => () => ({ ...emptyLive("gig-1"), ...adj });
+    expect(pickWatchGig([g(1, now - 130 * M, 60)], live({ adjustMs: 20 * M }), now).gigId).toBe(1);
+    expect(pickWatchGig([g(1, now - 30 * M, 60)], live({ stoppedAtMs: now - M }), now).gigId).toBeNull();
+  });
+  it("returns null without gigs", () => {
+    expect(pickWatchGig([], none, now)).toEqual({ gigId: null, recheckAtMs: null });
   });
 });

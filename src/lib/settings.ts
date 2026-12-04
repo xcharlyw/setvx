@@ -64,6 +64,8 @@ export const KEYS = {
   watchSent: "watch.sent",
   watchAck: "watch.ackRev",
   calendarIds: "calendar.ids",
+  calendarIgnored: "calendar.ignored",
+  calendarStatus: "calendar.status",
 } as const;
 
 /** The chosen timer color; falls back to Red if a stored value is unusable. */

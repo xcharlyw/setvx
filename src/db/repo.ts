@@ -1,9 +1,12 @@
 /**
  * Repositories: every read and write of the SQLite database goes through here.
  */
+import { inZone } from "@/domain/time";
+import type { CalAction, CalLinkedGig } from "@/domain/calendarSync";
 import { fingerprint, planMerge, plansDiffer, type ExistingTrack, type TrackFields } from "@/domain/library";
 import { playlistKey, playlistPathLabel, type RbLibrary } from "@/domain/rekordbox";
 
+import { KEYS, readJSON, writeJSON } from "@/lib/settings";
 import { db, notifyChanged } from "./db";
 
 // ---------- Tracks ----------
@@ -167,9 +170,11 @@ export interface Gig {
   leftOffsetsMin: number[];
   playlistId: number | null;
   planCount: number;
+  /** Key of the iPhone Calendar event this gig mirrors (null = typed in). */
+  calKey: string | null;
 }
 
-export type GigInput = Omit<Gig, "id" | "planCount">;
+export type GigInput = Omit<Gig, "id" | "planCount" | "calKey">;
 
 interface GigRow {
   id: number;
@@ -183,6 +188,11 @@ interface GigRow {
   left_offsets: string;
   playlist_id: number | null;
   n: number;
+  cal_key: string | null;
+  cal_calendar_id: string | null;
+  cal_club: string | null;
+  cal_start_ms: number | null;
+  cal_len: number | null;
 }
 
 function offsets(json: string): number[] {
@@ -207,6 +217,7 @@ function toGig(r: GigRow): Gig {
     leftOffsetsMin: offsets(r.left_offsets),
     playlistId: r.playlist_id,
     planCount: r.n,
+    calKey: r.cal_key,
   };
 }
 
@@ -256,7 +267,93 @@ export function saveGig(id: number | null, g: GigInput): number {
   return gigId;
 }
 
+// ---------- Calendar mirror ----------
+
+export function listCalendarLinks(): CalLinkedGig[] {
+  return db()
+    .getAllSync<GigRow>(`${GIG_SELECT}`)
+    .map((r) => ({
+      id: r.id,
+      club: r.club,
+      startUtcMs: r.start_utc_ms,
+      lengthMin: r.length_min,
+      calKey: r.cal_key,
+      calCalendarId: r.cal_calendar_id,
+      calClub: r.cal_club,
+      calStartMs: r.cal_start_ms,
+      calLen: r.cal_len,
+    }));
+}
+
+export const DEFAULT_PRE_OFFSETS = [20, 10];
+export const DEFAULT_LEFT_OFFSETS = [10, 5];
+
+export interface CalendarApplyResult {
+  created: number;
+  updated: number;
+  deleted: number;
+}
+
+/** Applies planCalendarSync's actions in one transaction. */
+export function applyCalendarActions(actions: CalAction[], zone: string): CalendarApplyResult {
+  const result: CalendarApplyResult = { created: 0, updated: 0, deleted: 0 };
+  if (!actions.length) return result;
+  const d = db();
+  const now = Date.now();
+  const linkSql = `cal_key = ?, cal_calendar_id = ?, cal_club = ?, cal_start_ms = ?, cal_len = ?`;
+  d.withTransactionSync(() => {
+    for (const a of actions) {
+      if (a.kind === "delete") {
+        d.runSync("DELETE FROM gigs WHERE id = ? AND cal_key = ?", a.gigId, a.key);
+        result.deleted++;
+        continue;
+      }
+      const cal = [a.key, a.calendarId, a.draft.club, a.draft.startUtcMs, a.draft.lengthMin] as const;
+      if (a.kind === "create") {
+        const local = inZone(a.draft.startUtcMs, zone);
+        d.runSync(
+          `INSERT INTO gigs (club, start_utc_ms, zone, local_date, local_time, length_min, pre_offsets, left_offsets, playlist_id, created_at, updated_at,
+             cal_key, cal_calendar_id, cal_club, cal_start_ms, cal_len)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
+          a.draft.club,
+          a.draft.startUtcMs,
+          zone,
+          local.date,
+          local.time,
+          a.draft.lengthMin,
+          JSON.stringify(DEFAULT_PRE_OFFSETS),
+          JSON.stringify(DEFAULT_LEFT_OFFSETS),
+          now,
+          now,
+          ...cal,
+        );
+        result.created++;
+        continue;
+      }
+      if (a.kind === "link") {
+        d.runSync(`UPDATE gigs SET ${linkSql} WHERE id = ?`, ...cal, a.gigId);
+        continue;
+      }
+      // update: the fields the user didn't change follow the calendar.
+      const p = a.patch;
+      if (p.club != null) d.runSync("UPDATE gigs SET club = ? WHERE id = ?", p.club, a.gigId);
+      if (p.lengthMin != null) d.runSync("UPDATE gigs SET length_min = ? WHERE id = ?", p.lengthMin, a.gigId);
+      if (p.startUtcMs != null) {
+        const local = inZone(p.startUtcMs, zone);
+        d.runSync("UPDATE gigs SET start_utc_ms = ?, zone = ?, local_date = ?, local_time = ? WHERE id = ?", p.startUtcMs, zone, local.date, local.time, a.gigId);
+      }
+      d.runSync(`UPDATE gigs SET ${linkSql}, updated_at = ? WHERE id = ?`, ...cal, now, a.gigId);
+      if (Object.keys(p).length) result.updated++;
+    }
+  });
+  notifyChanged();
+  return result;
+}
+
 export function deleteGig(id: number) {
+  // A calendar gig deleted here must not come back on the next sync.
+  const key = db().getFirstSync<{ cal_key: string | null }>("SELECT cal_key FROM gigs WHERE id = ?", id)?.cal_key;
+  if (key) writeJSON(KEYS.calendarIgnored, [...new Set([...(readJSON<string[]>(KEYS.calendarIgnored) ?? []), key])]);
   db().runSync("DELETE FROM gigs WHERE id = ?", id);
   notifyChanged();
 }

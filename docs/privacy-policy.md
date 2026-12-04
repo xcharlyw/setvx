@@ -25,15 +25,14 @@ after reading. The file is never uploaded.
 
 ## iPhone and Apple Watch
 
-When you tap **Send to Watch**, the selected gig, its planned tracks and your
-timer color are sent directly to your own paired Apple Watch using Apple's
+Your next gig, its planned tracks and your timer color are sent directly to your own paired Apple Watch using Apple's
 WatchConnectivity. Live changes (late start, +5/−5, stop) are exchanged the
 same way. Nothing passes through SoulVX or any third party.
 
 ## Calendar (optional)
 
 If you allow calendar access, SetVX reads the events in the calendars you
-choose, on your iPhone, so you can turn an event into a gig (title, start
+choose, on your iPhone, and keeps matching gigs in SetVX (title, start
 and end time). It never creates, changes or deletes calendar events and
 sends nothing anywhere. You can turn access off any time in
 Settings › Apps › SetVX.

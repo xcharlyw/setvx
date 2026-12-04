@@ -146,3 +146,38 @@ export function encodePhoneState(state: PhoneState): string {
   }
   return json;
 }
+
+/** After a set's end, it stays "the gig on the Watch" this long (overtime, wrap-up). */
+export const WATCH_GRACE_MS = 60 * MINUTE_MS;
+
+export interface GigTiming {
+  id: number;
+  startUtcMs: number;
+  lengthMin: number;
+}
+
+/** End of a gig including late start and ±5 from its live state. */
+export function gigEndMs(g: GigTiming, live: LiveState | null): number {
+  const start = live?.actualStartMs ?? g.startUtcMs;
+  return start + g.lengthMin * MINUTE_MS + (live?.adjustMs ?? 0);
+}
+
+/**
+ * The gig that belongs on the Watch: the one running now (until
+ * WATCH_GRACE_MS after its end, unless stopped), else the next upcoming one.
+ * Returns its id and when to look again (null = nothing scheduled).
+ */
+export function pickWatchGig(
+  gigs: GigTiming[],
+  live: (runId: string) => LiveState | null,
+  nowMs: number,
+): { gigId: number | null; recheckAtMs: number | null } {
+  const sorted = [...gigs].sort((a, b) => a.startUtcMs - b.startUtcMs || a.id - b.id);
+  for (const g of sorted) {
+    const l = live(gigRunId(g.id));
+    if (l?.stoppedAtMs != null) continue; // finished on a device
+    const until = gigEndMs(g, l) + WATCH_GRACE_MS;
+    if (until > nowMs) return { gigId: g.id, recheckAtMs: until };
+  }
+  return { gigId: null, recheckAtMs: null };
+}

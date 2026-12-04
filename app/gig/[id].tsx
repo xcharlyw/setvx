@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Alert, FlatList, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { Button, Card, Chip, Divider, Field, Row, SectionTitle } from "@/components/ui";
-import type { GigDraft } from "@/domain/calendarGig";
 import { formatDuration, plansDiffer, sumDuration } from "@/domain/library";
 import { dstMessage, inZone, summarizeGigTime, zonedToUtc } from "@/domain/time";
 import { useDbQuery } from "@/db/db";
@@ -22,7 +21,7 @@ import {
   type Gig,
 } from "@/db/repo";
 import { deviceZone as getDeviceZone } from "@/lib/deviceZone";
-import { describeWatch, isGigOnWatch, resyncWatch, sendGigToWatch, useWatchSync } from "@/lib/watchSync";
+import { describeWatch, useWatchSync } from "@/lib/watchSync";
 import { colors } from "@/theme/colors";
 
 const PRE_OPTIONS = [5, 10, 15, 20, 30, 45, 60];
@@ -51,7 +50,7 @@ interface Form {
   plan: "keep" | "fromPlaylist";
 }
 
-function initialForm(gig: Gig | null, zone: string, draft: GigDraft | null): Form {
+function initialForm(gig: Gig | null, zone: string): Form {
   if (gig) {
     // Times always follow the phone's own clock: show the stored instant in
     // the current device zone (the iPhone/Watch handle travel themselves).
@@ -71,14 +70,12 @@ function initialForm(gig: Gig | null, zone: string, draft: GigDraft | null): For
       plan: "keep",
     };
   }
-  // From an iPhone Calendar event: club, start and length prefilled.
-  const fromCal = draft ? inZone(draft.startUtcMs, zone) : null;
   return {
-    club: draft?.club ?? "",
-    date: fromCal?.date ?? inZone(Date.now(), zone).date,
-    time: fromCal?.time ?? "23:00",
+    club: "",
+    date: inZone(Date.now(), zone).date,
+    time: "23:00",
     zone,
-    lengthMin: draft?.lengthMin ?? 90,
+    lengthMin: 90,
     pre: [20, 10],
     left: [10, 5],
     playlistId: null,
@@ -92,9 +89,8 @@ function toggle(list: number[], v: number) {
 }
 
 export default function GigScreen() {
-  const params = useLocalSearchParams<{ id: string; club?: string; start?: string; len?: string }>();
+  const params = useLocalSearchParams<{ id: string }>();
   const gigId = params.id === "new" ? null : Number(params.id);
-  const draft = gigId == null ? draftFromParams(params) : null;
   const gig = useDbQuery(`gig:${gigId}`, () => (gigId == null ? null : getGig(gigId)));
   if (gigId != null && !gig) {
     return (
@@ -104,19 +100,12 @@ export default function GigScreen() {
       </View>
     );
   }
-  return <GigForm key={gigId ?? `new-${params.start ?? ""}`} gig={gig} draft={draft} />;
+  return <GigForm key={gigId ?? "new"} gig={gig} />;
 }
 
-function draftFromParams(p: { club?: string; start?: string; len?: string }): GigDraft | null {
-  const start = Number(p.start);
-  const len = Number(p.len);
-  if (!p.start || !Number.isFinite(start)) return null;
-  return { club: p.club ?? "", startUtcMs: start, lengthMin: Number.isInteger(len) && len >= 5 && len <= MAX_LENGTH ? len : 90 };
-}
-
-function GigForm({ gig, draft }: { gig: Gig | null; draft: GigDraft | null }) {
+function GigForm({ gig }: { gig: Gig | null }) {
   const [deviceZone] = useState(getDeviceZone);
-  const [form, setForm] = useState<Form>(() => initialForm(gig, deviceZone, draft));
+  const [form, setForm] = useState<Form>(() => initialForm(gig, deviceZone));
   const [playlistOpen, setPlaylistOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const watch = useWatchSync();
@@ -184,8 +173,7 @@ function GigForm({ gig, draft }: { gig: Gig | null; draft: GigDraft | null }) {
       playlistId: form.playlistId,
     });
     if (form.plan === "fromPlaylist" && form.playlistId != null) setGigPlan(id, playlistTrackIds(form.playlistId));
-    // The watch always gets the latest plan (alerts are rescheduled there).
-    if (isGigOnWatch(id)) resyncWatch();
+    // The Watch gets the change automatically (src/lib/watchSync.ts).
     router.back();
   };
 
@@ -193,7 +181,6 @@ function GigForm({ gig, draft }: { gig: Gig | null; draft: GigDraft | null }) {
   const editPlan = (ids: number[]) => {
     if (!gig) return;
     setGigPlan(gig.id, ids);
-    if (isGigOnWatch(gig.id)) resyncWatch();
   };
   const move = (i: number, dir: -1 | 1) => {
     const ids = currentPlan.map((t) => t.id);
@@ -204,17 +191,12 @@ function GigForm({ gig, draft }: { gig: Gig | null; draft: GigDraft | null }) {
   };
   const removeAt = (i: number) => editPlan(currentPlan.filter((_, k) => k !== i).map((t) => t.id));
 
-  const send = () => {
-    if (!gig) return;
-    const r = sendGigToWatch(gig.id);
-    if (!r.ok && r.reason !== "notActivated") {
-      Alert.alert("Not sent", describeWatch({ ...watch, sent: { gigId: gig.id, rev: 0, ok: false, reason: r.reason } }, gig.id).text);
-    }
-  };
-
   const remove = () => {
     if (!gig) return;
-    Alert.alert("Delete this gig?", `${gig.club} and its track plan will be removed from this iPhone.`, [
+    Alert.alert(
+      "Delete this gig?",
+      `${gig.club} and its track plan will be removed from this iPhone.${gig.calKey ? " Your calendar event stays; SetVX won't add it again (you can bring it back under Calendar sync)." : ""}`,
+      [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -224,7 +206,8 @@ function GigForm({ gig, draft }: { gig: Gig | null; draft: GigDraft | null }) {
           router.back();
         },
       },
-    ]);
+      ],
+    );
   };
 
   return (
@@ -397,14 +380,9 @@ function GigForm({ gig, draft }: { gig: Gig | null; draft: GigDraft | null }) {
           <SectionTitle>APPLE WATCH & BOOTH</SectionTitle>
           <Card>
             <Text className={watchLine.tone === "ok" ? "font-bold text-accent" : watchLine.tone === "warn" ? "text-danger" : "text-muted"}>{watchLine.text}</Text>
-            <Button
-              label={watch.sent?.gigId === gig.id ? "Send to Watch again" : "Send to Watch"}
-              variant={watch.sent?.gigId === gig.id ? "outline" : "primary"}
-              disabled={!watch.status.supported}
-              onPress={send}
-            />
             <Text className="text-xs text-muted">
-              Sends this gig, its alerts, the track plan and your timer color. Later changes to this gig are sent automatically. Late start and ±5 stay in step between iPhone and Watch.
+              Your next gig is on the Watch automatically: its alerts, the track plan and your timer color, updated whenever you change it here
+              {gig.calKey ? " or in your calendar" : ""}. Late start and ±5 stay in step between iPhone and Watch.
             </Text>
             <Button label="Open booth timer (iPhone)" variant="plain" onPress={() => router.push(`/timer?gig=${gig.id}`)} />
           </Card>

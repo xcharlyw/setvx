@@ -17,7 +17,7 @@ function GigRow({ gig, deviceZone, onWatch }: { gig: Gig; deviceZone: string; on
   const details = [
     s.venue,
     s.night,
-    [gig.planCount ? `${gig.planCount} tracks planned` : null, onWatch ? "on the Watch ⌚" : null].filter(Boolean).join(" · ") || null,
+    [gig.calKey ? "📅" : null, gig.planCount ? `${gig.planCount} tracks planned` : null, onWatch ? "on the Watch ⌚" : null].filter(Boolean).join(" · ") || null,
   ]
     .filter(Boolean)
     .join("\n");
@@ -67,12 +67,12 @@ export default function HomeScreen() {
           </Card>
         ) : (
           <Card>
-            <Text className="text-muted">No upcoming gigs. Add one with club, date, start time and set length, or pick one from your iPhone Calendar.</Text>
+            <Text className="text-muted">No upcoming gigs. Add one with club, date, start time and set length, or let Calendar sync add them from your iPhone Calendar.</Text>
             <Button label="New gig" onPress={() => router.push("/gig/new")} />
           </Card>
         )}
         <Pressable onPress={() => router.push("/calendar")} accessibilityRole="button" hitSlop={6}>
-          <Text className="font-semibold text-accent">📅 Add gigs from Calendar ›</Text>
+          <Text className="font-semibold text-accent">📅 Calendar sync ›</Text>
         </Pressable>
         {past.length ? (
           <Pressable onPress={() => setShowPast(!showPast)} accessibilityRole="button">

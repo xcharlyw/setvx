@@ -1,17 +1,21 @@
 /**
- * Sends the chosen gig, its track plan and the timer color to the Watch and
- * keeps live changes (late start, +5/−5, stop) in step on both devices.
+ * Keeps the Watch in step automatically: the gig that is running (or the
+ * next upcoming one), its track plan and the timer color go to the Watch
+ * whenever something changes — no "Send" button. Live changes (late start,
+ * +5/−5, stop) stay in step on both devices.
  * Transport: modules/watch-bridge (WatchConnectivity). Nothing else leaves
  * the phone.
  */
 import { useSyncExternalStore } from "react";
+import { AppState } from "react-native";
 
 import * as Bridge from "../../modules/watch-bridge";
-import { getGig, gigTracks } from "@/db/repo";
+import { subscribeDbChanges } from "@/db/db";
+import { getGig, gigTracks, listGigs } from "@/db/repo";
 import {
   encodePhoneState,
-  gigRunId,
   newerLive,
+  pickWatchGig,
   syncGigFrom,
   SYNC_VERSION,
   type LiveState,
@@ -77,6 +81,7 @@ function storeLive(live: LiveState) {
   writeJSON(liveKey(live.gigId), live);
   liveCache.set(live.gigId, live);
   liveListeners.forEach((l) => l());
+  scheduleAutoSync();
 }
 
 /** The live state of a gig, updated when it changes here or on the watch. */
@@ -92,10 +97,9 @@ export function useLive(runId: string): LiveState | null {
   );
 }
 
-/** Store a live change made on the iPhone and pass it on to the watch. */
+/** Store a live change made on the iPhone; the auto sync passes it on. */
 export function setLive(live: LiveState) {
   storeLive(live);
-  if (snapshot.sent?.gigId != null && gigRunId(snapshot.sent.gigId) === live.gigId) resyncWatch();
 }
 
 
@@ -120,27 +124,55 @@ function buildState(gigId: number | null, colorHex: string): PhoneState {
 
 let colorOverride: string | null = null;
 
-/** Send a gig (or none) to the watch. */
-export function sendGigToWatch(gigId: number | null): Bridge.SendResult {
-  const state = buildState(gigId, colorOverride ?? timerColor());
+/** What was last sent, without its rev: unchanged content isn't re-sent. */
+let lastSentSig: string | null = null;
+
+function send(state: PhoneState): Bridge.SendResult {
   const result = Bridge.sendState(encodePhoneState(state));
-  const sent: Sent = { gigId: state.gig ? gigId : null, rev: state.rev, ok: result.ok, reason: result.reason };
+  const gigId = state.gig ? Number(state.gig.id.replace(/^gig-/, "")) : null;
+  const sent: Sent = { gigId, rev: state.rev, ok: result.ok, reason: result.reason };
   writeJSON(KEYS.watchSent, sent);
   update({ sent, status: Bridge.getStatus() });
   return result;
 }
 
-/** Re-send what the watch has, e.g. after the gig, its plan or the color changed. */
-export function resyncWatch() {
-  if (!snapshot.sent) return;
-  sendGigToWatch(snapshot.sent.gigId);
+let autoTimer: ReturnType<typeof setTimeout> | null = null;
+let recheckTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Coalesces bursts of changes (e.g. a calendar sync) into one send. */
+export function scheduleAutoSync() {
+  if (autoTimer) clearTimeout(autoTimer);
+  autoTimer = setTimeout(() => {
+    autoTimer = null;
+    autoSyncWatch();
+  }, 400);
+}
+
+/** Puts the right gig on the watch if anything about it changed. */
+export function autoSyncWatch() {
+  const status = Bridge.getStatus();
+  update({ status });
+  if (!status.supported || !status.activated || !status.paired || !status.installed) return;
+  const now = Date.now();
+  const pick = pickWatchGig(listGigs(), getLive, now);
+  if (recheckTimer) clearTimeout(recheckTimer);
+  recheckTimer = null;
+  if (pick.recheckAtMs != null) {
+    // When the current set's grace time ends, the next gig takes its place.
+    const wait = Math.min(pick.recheckAtMs - now + 1000, 2_000_000_000);
+    recheckTimer = setTimeout(autoSyncWatch, Math.max(wait, 1000));
+  }
+  const state = buildState(pick.gigId, colorOverride ?? timerColor());
+  const sig = JSON.stringify({ ...state, rev: 0 });
+  if (sig === lastSentSig && snapshot.sent?.ok) return;
+  const result = send(state);
+  lastSentSig = result.ok ? sig : null;
 }
 
 /** Called when the timer color changes in Settings. */
 export function syncColor(hex: string) {
   colorOverride = hex;
-  if (snapshot.sent) sendGigToWatch(snapshot.sent.gigId);
-  else if (snapshot.status.installed) sendGigToWatch(null);
+  scheduleAutoSync();
 }
 
 export function isGigOnWatch(gigId: number): boolean {
@@ -178,11 +210,19 @@ let started = false;
 export function startWatchSync() {
   if (started) return;
   started = true;
-  Bridge.addStatusListener((status) => update({ status }));
+  Bridge.addStatusListener((status) => {
+    const becameReady = status.installed && status.activated && !(snapshot.status.installed && snapshot.status.activated);
+    update({ status });
+    if (becameReady) scheduleAutoSync();
+  });
   Bridge.addWatchStateListener(applyWatchState);
   const last = Bridge.getLastWatchState();
   if (last) applyWatchState(last);
-  update({ status: Bridge.getStatus() });
+  subscribeDbChanges(scheduleAutoSync);
+  AppState.addEventListener("change", (s) => {
+    if (s === "active") scheduleAutoSync();
+  });
+  scheduleAutoSync();
 }
 
 /** Human status line for the gig screen. */
@@ -193,9 +233,9 @@ export function describeWatch(s: SyncSnapshot, gigId: number | null): { text: st
   if (!st.paired) return { text: "No Apple Watch paired with this iPhone.", tone: "warn" };
   if (!st.installed) return { text: "SetVX is not installed on the Watch. Install it in the Watch app on this iPhone.", tone: "warn" };
   if (gigId == null || s.sent?.gigId !== gigId) {
-    return { text: st.reachable ? "Watch connected. This gig is not on the Watch." : "Watch paired. This gig is not on the Watch.", tone: "muted" };
+    return { text: "Goes to the Watch automatically when it is your next gig.", tone: "muted" };
   }
-  if (!s.sent.ok) return { text: `Sending failed (${s.sent.reason ?? "error"}). Try again.`, tone: "warn" };
+  if (!s.sent.ok) return { text: `Sending failed (${s.sent.reason ?? "error"}). SetVX retries when you open it again.`, tone: "warn" };
   if (s.ackRev >= s.sent.rev) return { text: "On the Watch ✓ (confirmed)", tone: "ok" };
   return { text: "Sent. Arrives when the Watch wakes up (open SetVX on the Watch to speed it up).", tone: "muted" };
 }

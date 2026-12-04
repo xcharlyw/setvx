@@ -1,8 +1,8 @@
 /**
- * Gigs from the iPhone Calendar. Read-only: SetVX lists events from the
- * calendars you choose (Google, iCloud, Outlook… whatever the iPhone's
- * Calendar app shows) and never creates, changes or deletes an event.
- * Nothing leaves the phone.
+ * Calendar sync: choose the iPhone calendar(s) that hold your gigs. Every
+ * timed event there becomes a gig automatically and follows the event when
+ * it moves or is deleted (src/lib/calendarSync.ts). Read-only on the
+ * calendar; nothing leaves the phone.
  */
 import * as Calendar from "expo-calendar";
 import { router, Stack } from "expo-router";
@@ -10,15 +10,14 @@ import { useEffect, useState } from "react";
 import { Linking, ScrollView, Text, View } from "react-native";
 
 import { Button, Card, Chip, Divider, Row, SectionTitle } from "@/components/ui";
-import { isAlreadyAdded, upcomingDrafts, type CalEvent, type GigDraft } from "@/domain/calendarGig";
+import { draftFromEvent } from "@/domain/calendarGig";
+import { eventKeys, type CalSyncEvent } from "@/domain/calendarSync";
 import { summarizeGigTime } from "@/domain/time";
 import { useDbQuery } from "@/db/db";
 import { listGigs } from "@/db/repo";
+import { readCalendarEvents, setChosenCalendarIds, syncCalendars, unignoreKey, type CalendarSyncStatus } from "@/lib/calendarSync";
 import { deviceZone as getDeviceZone } from "@/lib/deviceZone";
 import { KEYS, useStoredString } from "@/lib/settings";
-
-const DAY_MS = 86_400_000;
-const LOOK_AHEAD_DAYS = 365;
 
 interface Cal {
   id: string;
@@ -32,10 +31,18 @@ type Access =
   | { kind: "granted"; calendars: Cal[] }
   | { kind: "error"; message: string };
 
-type Loaded = { key: string; items: { event: CalEvent; draft: GigDraft }[] } | { key: string; error: string };
+type Loaded = { key: string; events: CalSyncEvent[] } | { key: string; error: string };
 
 function errorText(e: unknown) {
   return e instanceof Error ? e.message : String(e);
+}
+
+function parse<T>(raw: string | null, fallback: T): T {
+  try {
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 async function loadAccess(ask: boolean, onAccess: (a: Access) => void) {
@@ -50,6 +57,7 @@ async function loadAccess(ask: boolean, onAccess: (a: Access) => void) {
       .map((c) => ({ id: c.id, title: c.title, source: c.source?.name ?? "" }))
       .sort((a, b) => a.source.localeCompare(b.source) || a.title.localeCompare(b.title));
     onAccess({ kind: "granted", calendars });
+    if (ask) void syncCalendars();
   } catch (e) {
     onAccess({ kind: "error", message: errorText(e) });
   }
@@ -57,37 +65,26 @@ async function loadAccess(ask: boolean, onAccess: (a: Access) => void) {
 
 async function loadEvents(ids: string[], key: string, isCancelled: () => boolean, onLoaded: (l: Loaded) => void) {
   try {
-    const now = Date.now();
-    const events = await Calendar.listEvents(ids, new Date(now - DAY_MS), new Date(now + LOOK_AHEAD_DAYS * DAY_MS));
-    if (isCancelled()) return;
-    const mapped: CalEvent[] = events.map((e) => ({
-      id: e.id,
-      title: e.title ?? "",
-      location: e.location ?? null,
-      startMs: new Date(e.startDate).getTime(),
-      endMs: new Date(e.endDate).getTime(),
-      allDay: !!e.allDay,
-    }));
-    onLoaded({ key, items: upcomingDrafts(mapped, now) });
+    const events = await readCalendarEvents(ids, Date.now());
+    if (!isCancelled()) onLoaded({ key, events });
   } catch (e) {
     if (!isCancelled()) onLoaded({ key, error: errorText(e) });
   }
 }
 
-function parseIds(raw: string | null): string[] {
-  try {
-    const v = raw ? JSON.parse(raw) : [];
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
+function ago(ms: number, now: number) {
+  const min = Math.round((now - ms) / 60_000);
+  return min < 1 ? "just now" : min < 60 ? `${min} min ago` : `${Math.round(min / 60)} h ago`;
 }
 
-export default function CalendarImportScreen() {
+export default function CalendarSyncScreen() {
   const [access, setAccess] = useState<Access>({ kind: "checking" });
-  const [storedIds, setStoredIds] = useStoredString(KEYS.calendarIds);
+  const [storedIds] = useStoredString(KEYS.calendarIds);
+  const [storedIgnored] = useStoredString(KEYS.calendarIgnored);
+  const [storedStatus] = useStoredString(KEYS.calendarStatus);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [zone] = useState(getDeviceZone);
+  const [now] = useState(() => Date.now());
   const gigs = useDbQuery("gigs", listGigs);
 
   useEffect(() => {
@@ -95,25 +92,25 @@ export default function CalendarImportScreen() {
   }, []);
 
   const calendars = access.kind === "granted" ? access.calendars : [];
-  // Only calendars that still exist on the phone.
-  const chosen = parseIds(storedIds).filter((id) => calendars.some((c) => c.id === id));
-  const key = chosen.join("|");
+  const chosen = parse<string[]>(storedIds, []).filter((id) => calendars.some((c) => c.id === id));
+  const ignored = new Set(parse<string[]>(storedIgnored, []));
+  const status = parse<CalendarSyncStatus | null>(storedStatus, null);
+  // Reload the event list after every sync pass and when the choice changes.
+  const key = `${chosen.join("|")}#${status?.atMs ?? 0}`;
 
   useEffect(() => {
-    if (!key) return;
+    const ids = key.split("#")[0];
+    if (!ids) return;
     let cancelled = false;
-    void loadEvents(key.split("|"), key, () => cancelled, setLoaded);
+    void loadEvents(ids.split("|"), key, () => cancelled, setLoaded);
     return () => {
       cancelled = true;
     };
   }, [key]);
 
-  const toggle = (id: string) => {
-    const next = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id];
-    setStoredIds(JSON.stringify(next));
-  };
+  const toggle = (id: string) => setChosenCalendarIds(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
 
-  const title = <Stack.Screen options={{ title: "From Calendar" }} />;
+  const title = <Stack.Screen options={{ title: "Calendar sync" }} />;
 
   if (access.kind === "checking") {
     return (
@@ -129,10 +126,10 @@ export default function CalendarImportScreen() {
       <ScrollView className="flex-1 bg-base" contentContainerClassName="p-5 gap-5">
         {title}
         <Card>
-          <Text className="text-lg font-bold text-fg">Gigs from your iPhone Calendar</Text>
+          <Text className="text-lg font-bold text-fg">Gigs straight from your calendar</Text>
           <Text className="text-fg">
-            SetVX can list the events in the calendar where you keep your gigs (iCloud, Google, Outlook… any calendar the iPhone Calendar app
-            shows). Tap one to turn it into a gig.
+            Choose the iPhone calendar where you keep your gigs (iCloud, Google, Outlook…). Every event there becomes a gig in SetVX, follows the
+            event when it moves or is deleted, and your next gig goes to the Watch by itself.
           </Text>
           <Text className="text-muted">Read-only: SetVX never changes your events, and nothing leaves your iPhone.</Text>
           {access.kind === "error" ? <Text className="font-semibold text-danger">{access.message}</Text> : null}
@@ -154,6 +151,13 @@ export default function CalendarImportScreen() {
   }
 
   const current = loaded && loaded.key === key ? loaded : null;
+  const events = current && "events" in current ? current.events : [];
+  const keys = eventKeys(events);
+  const rows = events
+    .map((event, i) => ({ event, key: keys[i], draft: draftFromEvent(event) }))
+    .filter((r) => r.draft && r.draft.startUtcMs + r.draft.lengthMin * 60_000 > now)
+    .sort((a, b) => a.draft!.startUtcMs - b.draft!.startUtcMs);
+
   return (
     <ScrollView className="flex-1 bg-base" contentContainerClassName="p-5 gap-6 pb-12">
       {title}
@@ -168,47 +172,68 @@ export default function CalendarImportScreen() {
         ) : (
           <Text className="text-muted">No calendars on this iPhone. Add one in the Calendar app or under Settings › Apps › Calendar.</Text>
         )}
+        <Text className="text-muted">
+          Tip: use a calendar just for gigs. Every timed event in the chosen calendars becomes a gig; all-day events are skipped.
+        </Text>
       </View>
 
-      {chosen.length === 0 ? (
-        <Text className="text-muted">Choose the calendar(s) where you keep your gigs.</Text>
-      ) : !current ? (
-        <Text className="text-muted">Reading events…</Text>
-      ) : "error" in current ? (
-        <Text className="font-semibold text-danger">{current.error}</Text>
+      {chosen.length ? (
+        <Card>
+          <Text className={status && !status.ok ? "font-semibold text-danger" : "text-fg"}>
+            {!status
+              ? "Not synced yet."
+              : status.ok
+                ? `Synced ${ago(status.atMs, now)}${status.created || status.updated || status.deleted ? ` · ${status.created} new, ${status.updated} updated, ${status.deleted} removed` : ""}.`
+                : `Sync failed: ${status.error ?? "unknown error"}`}
+          </Text>
+          <Text className="text-xs text-muted">
+            SetVX syncs whenever you open it. iOS doesn&apos;t let apps watch the calendar while they are closed, so open SetVX once after changing a
+            gig in your calendar — the Watch then gets it automatically.
+          </Text>
+          <Button label="Sync now" variant="outline" small onPress={() => void syncCalendars()} />
+        </Card>
       ) : (
-        <View className="gap-3">
-          <SectionTitle>UPCOMING EVENTS · NEXT 12 MONTHS</SectionTitle>
-          {current.items.length ? (
-            <Card className="gap-0 p-0">
-              {current.items.map(({ event, draft }, i) => {
-                const added = isAlreadyAdded(draft, gigs);
-                const when = summarizeGigTime(draft.startUtcMs, draft.lengthMin, zone, zone);
-                const detail = [when.venue, when.night, event.location && event.location !== draft.club ? event.location : null].filter(Boolean).join("\n");
-                return (
-                  <View key={`${event.id}@${draft.startUtcMs}`}>
-                    {i > 0 ? <Divider /> : null}
-                    <Row
-                      title={draft.club}
-                      detail={detail}
-                      right={added ? "Added ✓" : "Add ›"}
-                      onPress={() =>
-                        router.push({
-                          pathname: "/gig/[id]",
-                          params: { id: "new", club: draft.club, start: String(draft.startUtcMs), len: String(draft.lengthMin) },
-                        })
-                      }
-                    />
-                  </View>
-                );
-              })}
-            </Card>
-          ) : (
-            <Text className="text-muted">No upcoming events with a start time in these calendars. All-day events are skipped.</Text>
-          )}
-          <Text className="text-muted">Tap an event to check club, start and length, then save it as a gig.</Text>
-        </View>
+        <Text className="text-muted">Choose the calendar(s) where you keep your gigs.</Text>
       )}
+
+      {chosen.length ? (
+        !current ? (
+          <Text className="text-muted">Reading events…</Text>
+        ) : "error" in current ? (
+          <Text className="font-semibold text-danger">{current.error}</Text>
+        ) : (
+          <View className="gap-3">
+            <SectionTitle>UPCOMING GIGS FROM YOUR CALENDAR</SectionTitle>
+            {rows.length ? (
+              <Card className="gap-0 p-0">
+                {rows.map(({ event, key: k, draft }, i) => {
+                  const gig = gigs.find((g) => g.calKey === k);
+                  const isIgnored = !gig && ignored.has(k);
+                  const when = summarizeGigTime(draft!.startUtcMs, draft!.lengthMin, zone, zone);
+                  const detail = [when.venue, when.night, isIgnored ? "Removed from SetVX · tap to add it back" : null].filter(Boolean).join("\n");
+                  return (
+                    <View key={k}>
+                      {i > 0 ? <Divider /> : null}
+                      <Row
+                        title={gig?.club ?? draft!.club}
+                        detail={detail}
+                        right={gig ? "›" : isIgnored ? "+" : "…"}
+                        onPress={() => {
+                          if (gig) router.push(`/gig/${gig.id}`);
+                          else if (isIgnored) unignoreKey(k);
+                          else void syncCalendars();
+                        }}
+                      />
+                    </View>
+                  );
+                })}
+              </Card>
+            ) : (
+              <Text className="text-muted">No upcoming events with a start time in these calendars.</Text>
+            )}
+          </View>
+        )
+      ) : null}
     </ScrollView>
   );
 }

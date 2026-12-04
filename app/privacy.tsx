@@ -19,7 +19,7 @@ export default function PrivacyScreen() {
       </Text>
       <Text className="text-fg">
         Calendar (optional, only if you allow it): SetVX reads events from the calendars you choose, on this iPhone, to
-        prefill gigs. It never creates, changes or deletes an event and sends nothing anywhere.
+        keep your gigs in step. It never creates, changes or deletes an event and sends nothing anywhere.
       </Text>
       <Text className="text-fg">
         Timer alerts are local notifications on your Apple Watch. No push notifications, no server.

@@ -5,6 +5,7 @@ import * as ScreenOrientation from "expo-screen-orientation";
 import { useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
 
+import { startCalendarSync } from "@/lib/calendarSync";
 import { startWatchSync } from "@/lib/watchSync";
 import { colors } from "@/theme/colors";
 
@@ -13,6 +14,7 @@ export default function RootLayout() {
   // WatchConnectivity: status, confirmations and live changes from the watch.
   useEffect(() => {
     startWatchSync();
+    startCalendarSync();
   }, []);
   // Setup screens are portrait; the timer screen locks itself to landscape.
   useEffect(() => {
@@ -39,7 +41,7 @@ export default function RootLayout() {
         <Stack.Screen name="privacy" options={{ title: "Privacy" }} />
         <Stack.Screen name="library" options={{ title: "Library" }} />
         <Stack.Screen name="import" options={{ title: "Rekordbox import" }} />
-        <Stack.Screen name="calendar" options={{ title: "From Calendar" }} />
+        <Stack.Screen name="calendar" options={{ title: "Calendar sync" }} />
         <Stack.Screen name="gig/[id]" options={{ title: "Gig" }} />
         <Stack.Screen name="track/[id]" options={{ title: "Track" }} />
         <Stack.Screen name="playlist/[id]" options={{ title: "Playlist" }} />
