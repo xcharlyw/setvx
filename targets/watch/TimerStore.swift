@@ -2,19 +2,31 @@ import Foundation
 import SwiftUI
 
 /// The watch's single source of truth: the current run (quick timer or gig),
-/// its alert plan, the fired log and the timer color. Persisted in the
-/// watch's own UserDefaults so it survives relaunches and works offline.
+/// its alert plan, the fired log, the timer color, the gig synced from the
+/// iPhone (with its track plan) and the live-change timestamp used to
+/// resolve edits made on both devices. Persisted in the watch's own
+/// UserDefaults so it survives relaunches and works offline after a sync.
 @MainActor
 final class TimerStore: ObservableObject {
   static let shared = TimerStore()
 
   @Published private(set) var run: TimerRun?
   @Published var colorHex: String {
-    didSet { defaults.set(colorHex, forKey: Keys.color) }
+    didSet {
+      defaults.set(colorHex, forKey: Keys.color)
+      publishComplication()
+    }
   }
   /// Last +5 / −5, undoable for a few seconds.
   @Published private(set) var undo: UndoState?
   @Published private(set) var isPlayingTest = false
+  /// The gig (and its track plan) last sent from the iPhone.
+  @Published private(set) var syncedGig: SyncGig?
+  /// A gig the iPhone sent while another set was in progress on the watch.
+  @Published private(set) var pendingGig: SyncGig?
+  /// Short message after a sync ("Updated from iPhone · your +5 kept").
+  @Published private(set) var syncNotice: String?
+  @Published private(set) var trackIndex: Int = 0
 
   /// Quick timer and default time-left offsets (minutes).
   let defaultTimeLeftOffsets = [10, 5]
@@ -22,6 +34,7 @@ final class TimerStore: ObservableObject {
 
   struct UndoState: Equatable {
     var previous: TimerRun
+    var previousEditedAt: Int64
     var deltaMs: Int64
     var expiresAt: Date
     var label: String { deltaMs > 0 ? "Undo +5" : "Undo −5" }
@@ -32,6 +45,12 @@ final class TimerStore: ObservableObject {
     static let plan = "setvx.plan"
     static let fired = "setvx.fired"
     static let color = "setvx.color"
+    static let gig = "setvx.syncedGig"
+    static let pending = "setvx.pendingGig"
+    static let pendingLive = "setvx.pendingLive"
+    static let liveEditedAt = "setvx.liveEditedAt"
+    static let rev = "setvx.lastRev"
+    static let track = "setvx.trackIndex"
   }
 
   private let defaults = UserDefaults.standard
@@ -39,15 +58,31 @@ final class TimerStore: ObservableObject {
   private var fired: FiredLog = [:]
   private var ticker: Timer?
   private var playing = false
+  private var liveEditedAtMs: Int64
+  private var lastRev: Int64
+  private var pendingLive: LiveState?
+  private var noticeTask: Task<Void, Never>?
 
   private init() {
     colorHex = defaults.string(forKey: Keys.color) ?? TimerColors.defaultHex
     run = Self.load(TimerRun.self, defaults.data(forKey: Keys.run))
     plan = Self.load([PlannedAlert].self, defaults.data(forKey: Keys.plan)) ?? []
     fired = Self.load(FiredLog.self, defaults.data(forKey: Keys.fired)) ?? [:]
+    syncedGig = Self.load(SyncGig.self, defaults.data(forKey: Keys.gig))
+    pendingGig = Self.load(SyncGig.self, defaults.data(forKey: Keys.pending))
+    pendingLive = Self.load(LiveState.self, defaults.data(forKey: Keys.pendingLive))
+    liveEditedAtMs = (defaults.object(forKey: Keys.liveEditedAt) as? NSNumber)?.int64Value ?? 0
+    lastRev = (defaults.object(forKey: Keys.rev) as? NSNumber)?.int64Value ?? 0
+    trackIndex = defaults.integer(forKey: Keys.track)
   }
 
   var palette: TimerColorsSwiftUI { TimerColorsSwiftUI(hex: colorHex) }
+
+  /// Tracks of the running gig (empty for quick timers).
+  var tracks: [SyncTrack] {
+    guard let run, let gig = syncedGig, gig.id == run.id else { return [] }
+    return gig.tracks
+  }
 
   // MARK: - Actions
 
@@ -76,16 +111,25 @@ final class TimerStore: ObservableObject {
       ))
   }
 
+  /// Opens the synced gig again (after "Done", or after a quick timer).
+  func openSyncedGig() {
+    guard let gig = syncedGig else { return }
+    let ownLive = run?.id == gig.id ? run.map { liveOf($0, editedAtMs: liveEditedAtMs) } : nil
+    setRun(runForGig(gig, live: ownLive))
+  }
+
   /// Early start, or late start after the planned time: the set runs from now.
   func startNow() {
     guard let run else { return }
     setRun(run.startedNow(Date().epochMs))
+    liveChanged()
   }
 
   func stop() {
     guard let run else { return }
     undo = nil
     setRun(run.stopped(Date().epochMs))
+    liveChanged()
   }
 
   /// Back to the menu (after stopping, or to discard a run).
@@ -103,8 +147,9 @@ final class TimerStore: ObservableObject {
     guard let run else { return }
     let now = Date().epochMs
     guard run.canAdjust(deltaMs, nowMs: now) else { return }
-    undo = UndoState(previous: run, deltaMs: deltaMs, expiresAt: Date().addingTimeInterval(6))
+    undo = UndoState(previous: run, previousEditedAt: liveEditedAtMs, deltaMs: deltaMs, expiresAt: Date().addingTimeInterval(6))
     setRun(run.adjusted(deltaMs, nowMs: now))
+    liveChanged()
     Haptics.click()
   }
 
@@ -112,6 +157,20 @@ final class TimerStore: ObservableObject {
     guard let undo, undo.expiresAt > Date() else { return }
     self.undo = nil
     setRun(undo.previous)
+    // The undo itself is a new edit, so it wins over the undone one.
+    liveChanged()
+    Haptics.click()
+  }
+
+  func nextTrack() {
+    guard !tracks.isEmpty else { return }
+    setTrackIndex(min(trackIndex + 1, tracks.count - 1))
+    Haptics.click()
+  }
+
+  func previousTrack() {
+    guard !tracks.isEmpty else { return }
+    setTrackIndex(max(trackIndex - 1, 0))
     Haptics.click()
   }
 
@@ -129,6 +188,70 @@ final class TimerStore: ObservableObject {
       onStep("")
       isPlayingTest = false
     }
+  }
+
+  // MARK: - Sync with the iPhone
+
+  /// A state from the iPhone: timer color, and the gig with its plan.
+  /// Never overwrites a set that is in progress, and keeps a live change
+  /// made on the watch when it is newer than the iPhone's.
+  func applyPhoneState(_ state: PhoneState) {
+    guard state.rev > lastRev else { return }
+    lastRev = state.rev
+    defaults.set(NSNumber(value: state.rev), forKey: Keys.rev)
+
+    if checkColor(state.colorHex) != .tooDark, state.colorHex.uppercased() != colorHex.uppercased() {
+      colorHex = state.colorHex.uppercased()
+    }
+
+    if let gig = state.gig {
+      let ownLive = run?.kind == .gig ? run.map { liveOf($0, editedAtMs: liveEditedAtMs) } : nil
+      switch decideIncoming(current: run, watchLive: ownLive, gig: gig, phoneLive: state.live, nowMs: Date().epochMs) {
+      case let .replace(newRun, live):
+        if syncedGig?.id != gig.id { setTrackIndex(0) }
+        setSyncedGig(gig)
+        setPending(nil, live: nil)
+        setLiveEditedAt(live?.editedAtMs ?? 0)
+        undo = nil
+        setRun(newRun)
+        notice("\(gig.title) from iPhone")
+      case let .merge(newRun, live, kept):
+        setSyncedGig(gig)
+        setPending(nil, live: nil)
+        setLiveEditedAt(live?.editedAtMs ?? 0)
+        setRun(newRun)
+        if trackIndex >= gig.tracks.count { setTrackIndex(max(0, gig.tracks.count - 1)) }
+        notice(kept ? "Updated from iPhone · your change kept" : "Updated from iPhone")
+      case .pending:
+        setPending(gig, live: state.live)
+        notice("New gig from iPhone: \(gig.title)")
+      }
+    }
+    publishComplication()
+    reportState()
+  }
+
+  /// Switch to the gig the iPhone sent while another set was running.
+  func acceptPendingGig() {
+    guard let gig = pendingGig else { return }
+    let live = pendingLive
+    setPending(nil, live: nil)
+    setSyncedGig(gig)
+    setTrackIndex(0)
+    setLiveEditedAt(live?.editedAtMs ?? 0)
+    undo = nil
+    setRun(runForGig(gig, live: live))
+    reportState()
+  }
+
+  func dismissPendingGig() {
+    setPending(nil, live: nil)
+  }
+
+  /// Tells the iPhone which state was applied and the watch's live state.
+  func reportState() {
+    let live = run.flatMap { $0.kind == .gig ? liveOf($0, editedAtMs: liveEditedAtMs) : nil }
+    WatchSync.shared.send(WatchState(v: 1, ackRev: lastRev, live: live))
   }
 
   // MARK: - Ticking (in-app alerts)
@@ -163,6 +286,12 @@ final class TimerStore: ObservableObject {
 
   // MARK: - Private
 
+  private func liveChanged() {
+    guard run?.kind == .gig else { return }
+    setLiveEditedAt(Date().epochMs)
+    reportState()
+  }
+
   private func setRun(_ newRun: TimerRun?) {
     let now = Date().epochMs
     if newRun?.id != run?.id { fired = [:] }
@@ -172,6 +301,42 @@ final class TimerStore: ObservableObject {
     save(plan, Keys.plan)
     save(fired, Keys.fired)
     NotificationScheduler.reschedule(plan, run: newRun)
+    publishComplication()
+  }
+
+  private func publishComplication() {
+    ComplicationData.write(run: run, colorHex: colorHex, nextGig: syncedGig)
+  }
+
+  private func setSyncedGig(_ gig: SyncGig?) {
+    syncedGig = gig
+    save(gig, Keys.gig)
+  }
+
+  private func setPending(_ gig: SyncGig?, live: LiveState?) {
+    pendingGig = gig
+    pendingLive = live
+    save(gig, Keys.pending)
+    save(live, Keys.pendingLive)
+  }
+
+  private func setLiveEditedAt(_ ms: Int64) {
+    liveEditedAtMs = ms
+    defaults.set(NSNumber(value: ms), forKey: Keys.liveEditedAt)
+  }
+
+  private func setTrackIndex(_ i: Int) {
+    trackIndex = i
+    defaults.set(i, forKey: Keys.track)
+  }
+
+  private func notice(_ text: String) {
+    syncNotice = text
+    noticeTask?.cancel()
+    noticeTask = Task { @MainActor in
+      try? await Task.sleep(nanoseconds: 8_000_000_000)
+      if !Task.isCancelled { syncNotice = nil }
+    }
   }
 
   private func save<T: Encodable>(_ value: T?, _ key: String) {

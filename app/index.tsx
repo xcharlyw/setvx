@@ -10,10 +10,16 @@ import { useDbQuery } from "@/db/db";
 import { countTracks, listGigs, listPlaylists, type Gig } from "@/db/repo";
 import { deviceZone as getDeviceZone } from "@/lib/deviceZone";
 import { useTimerColor } from "@/lib/settings";
+import { useWatchSync } from "@/lib/watchSync";
 
-function GigRow({ gig, deviceZone }: { gig: Gig; deviceZone: string }) {
+function GigRow({ gig, deviceZone, onWatch }: { gig: Gig; deviceZone: string; onWatch: boolean }) {
   const s = summarizeGigTime(gig.startUtcMs, gig.lengthMin, gig.zone, deviceZone);
-  const details = [s.venue, s.night, s.device ? `iPhone: ${s.device}` : null, gig.planCount ? `${gig.planCount} tracks planned` : null]
+  const details = [
+    s.venue,
+    s.night,
+    s.device ? `iPhone: ${s.device}` : null,
+    [gig.planCount ? `${gig.planCount} tracks planned` : null, onWatch ? "on the Watch ⌚" : null].filter(Boolean).join(" · ") || null,
+  ]
     .filter(Boolean)
     .join("\n");
   return <Row title={gig.club} detail={details} right="›" onPress={() => router.push(`/gig/${gig.id}`)} />;
@@ -29,6 +35,7 @@ export default function HomeScreen() {
   const upcoming = gigs.filter((g) => g.startUtcMs + g.lengthMin * 60_000 >= now);
   const past = gigs.filter((g) => g.startUtcMs + g.lengthMin * 60_000 < now).reverse();
   const [showPast, setShowPast] = useState(false);
+  const watchGigId = useWatchSync().sent?.gigId ?? null;
   const version = Application.nativeApplicationVersion ?? "?";
   const build = Application.nativeBuildVersion ?? "?";
 
@@ -55,7 +62,7 @@ export default function HomeScreen() {
             {upcoming.map((g, i) => (
               <View key={g.id}>
                 {i > 0 ? <Divider /> : null}
-                <GigRow gig={g} deviceZone={deviceZone} />
+                <GigRow gig={g} deviceZone={deviceZone} onWatch={watchGigId === g.id} />
               </View>
             ))}
           </Card>
@@ -77,7 +84,7 @@ export default function HomeScreen() {
             {past.map((g, i) => (
               <View key={g.id}>
                 {i > 0 ? <Divider /> : null}
-                <GigRow gig={g} deviceZone={deviceZone} />
+                <GigRow gig={g} deviceZone={deviceZone} onWatch={watchGigId === g.id} />
               </View>
             ))}
           </Card>
@@ -113,7 +120,6 @@ export default function HomeScreen() {
         </Pressable>
       </Link>
 
-      <Text className="text-sm text-muted">Sending gigs and track plans to the Watch arrives in the next step.</Text>
       <Text className="text-xs text-muted">
         Version {version} ({build})
       </Text>

@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCent
   func applicationDidFinishLaunching() {
     UNUserNotificationCenter.current().delegate = self
     NotificationScheduler.requestAuthorization()
+    WatchSync.shared.activate()
   }
 
   /// While SetVX is on screen, the app plays its own haptic patterns

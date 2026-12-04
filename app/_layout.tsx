@@ -5,13 +5,18 @@ import * as ScreenOrientation from "expo-screen-orientation";
 import { useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
 
+import { startWatchSync } from "@/lib/watchSync";
 import { colors } from "@/theme/colors";
 
 export default function RootLayout() {
   const pathname = usePathname();
+  // WatchConnectivity: status, confirmations and live changes from the watch.
+  useEffect(() => {
+    startWatchSync();
+  }, []);
   // Setup screens are portrait; the timer screen locks itself to landscape.
   useEffect(() => {
-    if (pathname !== "/timer") {
+    if (!pathname.startsWith("/timer")) {
       ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
     }
   }, [pathname]);

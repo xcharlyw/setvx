@@ -1,0 +1,101 @@
+{
+  "about": "iPhone <-> Watch sync format. phoneState is what the iPhone sends (src/domain/sync.ts); the Swift side must decode it. decisions: how the watch applies an incoming gig (SyncCore.swift decideIncoming). Times are ISO-8601 UTC.",
+  "gigSource": {
+    "id": 7,
+    "club": "Tresor & Friends",
+    "startUtcMs": 1773527400000,
+    "zone": "Europe/Berlin",
+    "lengthMin": 90,
+    "preOffsetsMin": [20, 10],
+    "leftOffsetsMin": [10, 5]
+  },
+  "trackSources": [
+    { "title": "Nacht & Nebel", "artist": "Jürgen Ö", "bpm": 132, "key": "8A", "durationSec": 372 },
+    { "title": "Emoji 🎧", "artist": "", "bpm": null, "key": null, "durationSec": null }
+  ],
+  "phoneState": {
+    "v": 1,
+    "rev": 1773500000000,
+    "colorHex": "#FF3B30",
+    "gig": {
+      "id": "gig-7",
+      "title": "Tresor & Friends",
+      "plannedStartMs": 1773527400000,
+      "durationMs": 5400000,
+      "preStartOffsetsMin": [20, 10],
+      "timeLeftOffsetsMin": [10, 5],
+      "zone": "Europe/Berlin",
+      "tracks": [
+        { "t": "Nacht & Nebel", "a": "Jürgen Ö", "bpm": 132, "key": "8A", "d": 372 },
+        { "t": "Emoji 🎧", "a": "", "bpm": null, "key": null, "d": null }
+      ]
+    },
+    "live": { "gigId": "gig-7", "actualStartMs": null, "adjustMs": 300000, "stoppedAtMs": null, "editedAtMs": 1773500000000 }
+  },
+  "decisions": [
+    {
+      "name": "nothing on the watch: take the gig with the phone's live state",
+      "now": "2026-03-14T20:00:00Z",
+      "current": null,
+      "watchLive": null,
+      "phoneLive": { "gigId": "gig-7", "actualStartMs": null, "adjustMs": 300000, "stoppedAtMs": null, "editedAtMs": 1773500000000 },
+      "expect": "replace", "adjustMin": 5, "actualStart": null, "kept": false
+    },
+    {
+      "name": "same gig, watch +5 is newer than the phone: keep the watch change",
+      "now": "2026-03-14T22:40:00Z",
+      "current": { "id": "gig-7", "kind": "gig", "plannedStart": "2026-03-14T22:30:00Z", "actualStart": null, "durationMin": 90, "adjustMin": 5, "stoppedAt": null },
+      "watchLive": { "gigId": "gig-7", "actualStartMs": null, "adjustMs": 300000, "stoppedAtMs": null, "editedAtMs": 1773528000000 },
+      "phoneLive": null,
+      "expect": "merge", "adjustMin": 5, "actualStart": null, "kept": true
+    },
+    {
+      "name": "same gig, phone late start is newer: phone wins",
+      "now": "2026-03-14T22:40:00Z",
+      "current": { "id": "gig-7", "kind": "gig", "plannedStart": "2026-03-14T22:30:00Z", "actualStart": null, "durationMin": 90, "adjustMin": 5, "stoppedAt": null },
+      "watchLive": { "gigId": "gig-7", "actualStartMs": null, "adjustMs": 300000, "stoppedAtMs": null, "editedAtMs": 1773527000000 },
+      "phoneLive": { "gigId": "gig-7", "actualStartMs": 1773528000000, "adjustMs": 0, "stoppedAtMs": null, "editedAtMs": 1773528000000 },
+      "expect": "merge", "adjustMin": 0, "actualStart": "2026-03-14T22:40:00Z", "kept": false
+    },
+    {
+      "name": "quick timer running: keep it, offer the gig",
+      "now": "2026-03-14T20:00:00Z",
+      "current": { "id": "q1", "kind": "quick", "plannedStart": null, "actualStart": "2026-03-14T19:30:00Z", "durationMin": 60, "adjustMin": 0, "stoppedAt": null },
+      "watchLive": null,
+      "phoneLive": null,
+      "expect": "pending"
+    },
+    {
+      "name": "stopped quick timer: replace",
+      "now": "2026-03-14T20:00:00Z",
+      "current": { "id": "q1", "kind": "quick", "plannedStart": null, "actualStart": "2026-03-14T19:00:00Z", "durationMin": 60, "adjustMin": 0, "stoppedAt": "2026-03-14T19:30:00Z" },
+      "watchLive": null,
+      "phoneLive": null,
+      "expect": "replace", "adjustMin": 0, "actualStart": null, "kept": false
+    },
+    {
+      "name": "another gig upcoming and untouched: replace",
+      "now": "2026-03-14T20:00:00Z",
+      "current": { "id": "gig-3", "kind": "gig", "plannedStart": "2026-03-15T22:00:00Z", "actualStart": null, "durationMin": 60, "adjustMin": 0, "stoppedAt": null },
+      "watchLive": null,
+      "phoneLive": null,
+      "expect": "replace", "adjustMin": 0, "actualStart": null, "kept": false
+    },
+    {
+      "name": "another gig upcoming but changed on the watch: keep it, offer the gig",
+      "now": "2026-03-14T20:00:00Z",
+      "current": { "id": "gig-3", "kind": "gig", "plannedStart": "2026-03-15T22:00:00Z", "actualStart": null, "durationMin": 60, "adjustMin": 5, "stoppedAt": null },
+      "watchLive": null,
+      "phoneLive": null,
+      "expect": "pending"
+    },
+    {
+      "name": "another gig in overtime: keep it, offer the gig",
+      "now": "2026-03-14T23:10:00Z",
+      "current": { "id": "gig-3", "kind": "gig", "plannedStart": "2026-03-14T22:00:00Z", "actualStart": null, "durationMin": 60, "adjustMin": 0, "stoppedAt": null },
+      "watchLive": null,
+      "phoneLive": null,
+      "expect": "pending"
+    }
+  ]
+}

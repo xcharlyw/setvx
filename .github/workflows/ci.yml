@@ -52,3 +52,5 @@ jobs:
           grep -q 'PRODUCT_BUNDLE_IDENTIFIER = app.soulvx.setvx.watch;' ios/SetVX.xcodeproj/project.pbxproj
           grep -q 'DSEG7Classic-Bold.ttf' ios/SetVX/Info.plist
           grep -q 'DSEG7Classic-Bold.ttf' targets/watch/Info.plist
+          grep -q 'PRODUCT_BUNDLE_IDENTIFIER = app.soulvx.setvx.watch.complication;' ios/SetVX.xcodeproj/project.pbxproj
+          ! grep -q 'application-groups' ios/SetVX/SetVX.entitlements

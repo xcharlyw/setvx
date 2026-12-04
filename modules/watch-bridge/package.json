@@ -1,0 +1,10 @@
+{
+  "name": "watch-bridge",
+  "version": "1.0.0",
+  "description": "SetVX: WatchConnectivity bridge between the iPhone app and its Apple Watch app (local Expo module).",
+  "license": "UNLICENSED",
+  "author": "SoulVX",
+  "homepage": "https://soulvx.app",
+  "main": "index.ts",
+  "private": true
+}

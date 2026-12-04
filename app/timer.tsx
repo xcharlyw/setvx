@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { StatusBar } from "expo-status-bar";
@@ -8,7 +8,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PressableBox } from "@/components/PressableBox";
 import { SegmentDigits } from "@/components/SegmentDigits";
-import { dueAlerts, markFired, planAlerts, type FiredLog, type PlannedAlert } from "@/domain/alerts";
+import { useDbQuery } from "@/db/db";
+import { getGig } from "@/db/repo";
+import { dueAlerts, markFired, planAlerts, type FiredLog } from "@/domain/alerts";
 import { timerPalette, type TimerPalette } from "@/domain/color";
 import {
   ADJUST_STEP_MS,
@@ -19,11 +21,15 @@ import {
   MAX_SET_MS,
   MINUTE_MS,
   newQuickTimer,
+  phaseAt,
+  startNow,
   stop,
   type TimerDisplay,
   type TimerRun,
 } from "@/domain/timer";
+import { emptyLive, liveOf, runForGig, syncGigFrom } from "@/domain/sync";
 import { playPattern } from "@/lib/alertPatterns";
+import { setLive, useLive } from "@/lib/watchSync";
 import { KEYS, readJSON, useTimerColor, writeJSON } from "@/lib/settings";
 import { useNow } from "@/lib/useNow";
 import { useReduceMotion } from "@/lib/useReduceMotion";
@@ -36,6 +42,10 @@ import { useReduceMotion } from "@/lib/useReduceMotion";
  * Protection against accidental taps: −5 / +5, RESET and STOP act on a long
  * press while a timer runs; ±5 can be undone for 6 s. Long-press EXIT to
  * leave. The screen stays awake only while a timer runs.
+ *
+ * `/timer?gig=<id>`: booth mode for a gig. The run comes from the gig plus
+ * its live state (late start, ±5, stop), which is shared with the Watch so
+ * both show the same absolute end time.
  */
 
 const TIME_LEFT_OFFSETS = [10, 5];
@@ -60,27 +70,41 @@ export default function TimerScreen() {
   const [hex] = useTimerColor();
   const palette = useMemo(() => timerPalette(hex), [hex]);
 
-  const [run, setRunState] = useState<TimerRun | null>(() => readJSON<TimerRun>(KEYS.phoneRun));
+  const { gig: gigParam } = useLocalSearchParams<{ gig?: string }>();
+  const gigDbId = gigParam ? Number(gigParam) : null;
+  const isGig = gigDbId != null;
+  const gigRow = useDbQuery(`gig:${gigDbId}`, () => (gigDbId == null ? null : getGig(gigDbId)));
+  const syncGig = useMemo(() => (gigRow ? syncGigFrom(gigRow, []) : null), [gigRow]);
+  const live = useLive(syncGig?.id ?? "");
+
+  const [quickRun, setQuickRun] = useState<TimerRun | null>(() => readJSON<TimerRun>(KEYS.phoneRun));
+  const gigRun = useMemo(() => (syncGig ? runForGig(syncGig, live) : null), [syncGig, live]);
+  const run = isGig ? gigRun : quickRun;
+
   const [presetMin, setPresetState] = useState<number>(() => readJSON<number>(KEYS.phonePresetMin) ?? 60);
   const [undo, setUndo] = useState<Undo | null>(null);
   const [customOpen, setCustomOpen] = useState(false);
   const [area, setArea] = useState({ width: 0, height: 0 });
-  const fired = useRef<FiredLog>(readJSON<FiredLog>(KEYS.phoneFired) ?? {});
-  const [initialPlan] = useState<PlannedAlert[]>(() => (run ? planAlerts(run, Date.now()) : []));
-  const plan = useRef<PlannedAlert[]>(initialPlan);
+  const firedKey = isGig && syncGig ? `${KEYS.phoneFired}.${syncGig.id}` : KEYS.phoneFired;
+  const fired = useRef<{ key: string; runId: string | null; log: FiredLog } | null>(null);
+  // All alerts of the run; dueAlerts only fires those due in the last few seconds.
+  const plan = useMemo(() => (run ? planAlerts(run, 0) : []), [run]);
   const playing = useRef(false);
 
   const now = useNow(250);
 
-  const runRef = useRef(run);
-  const setRun = useCallback((next: TimerRun | null) => {
-    if (runRef.current?.id !== next?.id) fired.current = {};
-    runRef.current = next;
-    setRunState(next);
-    plan.current = next ? planAlerts(next, Date.now()) : [];
-    writeJSON(KEYS.phoneRun, next);
-    writeJSON(KEYS.phoneFired, fired.current);
-  }, []);
+  const setRun = useCallback(
+    (next: TimerRun | null) => {
+      if (isGig) {
+        if (!syncGig) return;
+        setLive(next ? liveOf(next, Date.now()) : { ...emptyLive(syncGig.id), editedAtMs: Date.now() });
+        return;
+      }
+      setQuickRun(next);
+      writeJSON(KEYS.phoneRun, next);
+    },
+    [isGig, syncGig],
+  );
 
   const setPreset = useCallback((min: number) => {
     const clamped = Math.min(MAX_MIN, Math.max(1, Math.round(min)));
@@ -110,18 +134,22 @@ export default function TimerScreen() {
     };
   }, [active]);
 
-  // In-app alerts: once per (id, instant).
+  // In-app alerts: once per (id, instant). The fired log belongs to one run.
   useEffect(() => {
     if (!run || playing.current) return;
-    const due = dueAlerts(plan.current, now, fired.current);
+    if (!fired.current || fired.current.key !== firedKey) {
+      fired.current = { key: firedKey, ...(readJSON<{ runId: string | null; log: FiredLog }>(firedKey) ?? { runId: null, log: {} }) };
+    }
+    if (fired.current.runId !== run.id) fired.current = { key: firedKey, runId: run.id, log: {} };
+    const due = dueAlerts(plan, now, fired.current.log);
     if (due.length === 0) return;
-    fired.current = markFired(fired.current, due);
-    writeJSON(KEYS.phoneFired, fired.current);
+    fired.current = { ...fired.current, log: markFired(fired.current.log, due) };
+    writeJSON(firedKey, { runId: fired.current.runId, log: fired.current.log });
     playing.current = true;
     playPattern(due[0].kind).finally(() => {
       playing.current = false;
     });
-  }, [now, run]);
+  }, [now, run, plan, firedKey]);
 
   // Undo is offered for UNDO_MS after a ±5 press (derived, no timer state).
   const liveUndo = undo && now <= undo.until ? undo : null;
@@ -159,15 +187,23 @@ export default function TimerScreen() {
   const backdrop = display?.backdrop ?? (idleDigits.length > 5 ? "8:88:88" : "88:88");
   const lit = display?.dim ? palette.dim : palette.full;
   const label = !display
-    ? `READY · ${presetMin} MIN`
+    ? isGig
+      ? "GIG NOT FOUND"
+      : `READY · ${presetMin} MIN`
     : display.phase === "overtime"
       ? "OVERTIME"
       : display.phase === "stopped"
         ? "STOPPED"
-        : `QUICK ${Math.round((run!.durationMs + run!.adjustMs) / MINUTE_MS)}`;
+        : display.phase === "upcoming"
+          ? `${(gigRow?.club ?? "").toUpperCase()} · STARTS IN`
+          : isGig
+            ? (gigRow?.club ?? "SET").toUpperCase()
+            : `QUICK ${Math.round((run!.durationMs + run!.adjustMs) / MINUTE_MS)}`;
+  const phase = run ? phaseAt(run, now) : null;
+  const canStartNow = isGig && run != null && run.actualStartMs == null && (phase === "upcoming" || phase === "running");
   const endText = display ? `ENDS ${clock(display.endMs)}` : "";
-  const canMinus = active && run ? canAdjust(run, -ADJUST_STEP_MS, now) : presetMin > 5;
-  const canPlus = active && run ? canAdjust(run, ADJUST_STEP_MS, now) : presetMin + 5 <= MAX_MIN;
+  const canMinus = active && run ? canAdjust(run, -ADJUST_STEP_MS, now) : !isGig && presetMin > 5;
+  const canPlus = active && run ? canAdjust(run, ADJUST_STEP_MS, now) : !isGig && presetMin + 5 <= MAX_MIN;
 
   return (
     <View
@@ -229,17 +265,40 @@ export default function TimerScreen() {
 
       {/* Key row, like a stage timer. */}
       <View style={{ height: 52, flexDirection: "row", gap: 6 }}>
-        {PRESETS.map((m) => (
-          <Key key={m} label={String(m)} palette={palette} disabled={active} selected={!active && presetMin === m} onPress={() => setPreset(m)} />
-        ))}
-        <Key label="CUSTOM" palette={palette} disabled={active} onPress={() => setCustomOpen(true)} />
+        {isGig ? (
+          <Key
+            label={phase === "upcoming" ? "START NOW" : "LATE START"}
+            palette={palette}
+            disabled={!canStartNow}
+            hold
+            holdMs={800}
+            wide
+            onAction={() => run && setRun(startNow(run, Date.now()))}
+          />
+        ) : (
+          <>
+            {PRESETS.map((m) => (
+              <Key key={m} label={String(m)} palette={palette} disabled={active} selected={!active && presetMin === m} onPress={() => setPreset(m)} />
+            ))}
+            <Key label="CUSTOM" palette={palette} disabled={active} onPress={() => setCustomOpen(true)} />
+          </>
+        )}
         <Key label="−5" palette={palette} disabled={!canMinus} hold={active} onAction={() => doAdjust(-ADJUST_STEP_MS)} />
         <Key label="+5" palette={palette} disabled={!canPlus} hold={active} onAction={() => doAdjust(ADJUST_STEP_MS)} />
-        <Key label="RESET" palette={palette} disabled={!run} hold onAction={() => { setUndo(null); setRun(null); }} />
+        <Key
+          label="RESET"
+          palette={palette}
+          disabled={!run || (isGig && !live?.actualStartMs && !live?.adjustMs && !live?.stoppedAtMs)}
+          hold
+          onAction={() => {
+            setUndo(null);
+            setRun(null);
+          }}
+        />
         {active ? (
           <Key label="STOP" palette={palette} hold holdMs={1000} wide onAction={() => { setUndo(null); setRun(stop(run!, Date.now())); }} />
         ) : (
-          <Key label="START" palette={palette} wide strong onPress={start} />
+          <Key label="START" palette={palette} wide strong disabled={isGig} onPress={start} />
         )}
       </View>
 

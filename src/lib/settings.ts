@@ -38,6 +38,10 @@ export function useStoredString(key: string): [string | null, (v: string | null)
   return [value, set];
 }
 
+export function readString(key: string): string | null {
+  return read(key);
+}
+
 export function readJSON<T>(key: string): T | null {
   const raw = read(key);
   if (raw == null) return null;
@@ -57,6 +61,8 @@ export const KEYS = {
   phoneRun: "phoneTimer.run",
   phoneFired: "phoneTimer.fired",
   phonePresetMin: "phoneTimer.presetMin",
+  watchSent: "watch.sent",
+  watchAck: "watch.ackRev",
 } as const;
 
 /** The chosen timer color; falls back to Red if a stored value is unusable. */

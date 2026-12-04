@@ -4,8 +4,10 @@
  * committed). Every file in this folder becomes part of the watch target,
  * including DSEG7Classic-Bold.ttf, which Info.plist registers via UIAppFonts.
  *
- * Bundle id: app.soulvx.setvx.watch. No App Group: data arrives from the
- * iPhone over WatchConnectivity (modules/watch-bridge, step 5).
+ * Bundle id: app.soulvx.setvx.watch. Data arrives from the iPhone over
+ * WatchConnectivity (modules/watch-bridge). The only App Group is a
+ * WATCH-ONLY one shared with the watch-face complication
+ * (targets/watch-widget); the iPhone app has none.
  *
  * @type {import('@bacons/apple-targets/app.plugin').Config}
  */
@@ -16,6 +18,9 @@ module.exports = {
   bundleIdentifier: ".watch",
   deploymentTarget: "10.0",
   icon: "../../assets/icon.png",
+  entitlements: {
+    "com.apple.security.application-groups": ["group.app.soulvx.setvx.watch"],
+  },
   colors: {
     // SoulVX lime, same as src/theme/colors.ts `accent`.
     $accent: "#d4ff1a",

@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Page 1: the big countdown. Page 2: controls (kept off the countdown page
-/// so a stray tap on the timer can never change it). Track page: step 5.
+/// Page 1: the big countdown. Page 2: current/next track (gigs with a
+/// plan). Last page: controls (kept off the countdown page so a stray tap on
+/// the timer can never change it).
 struct TimerPager: View {
   @EnvironmentObject private var store: TimerStore
 
@@ -9,9 +10,116 @@ struct TimerPager: View {
     if let run = store.run {
       TabView {
         CountdownView(run: run)
+        if !store.tracks.isEmpty {
+          TrackPage()
+        }
         ControlsView(run: run)
       }
       .tabViewStyle(.verticalPage)
+    }
+  }
+}
+
+// MARK: - Tracks
+
+/// Current and next track of the gig's plan, advanced by hand.
+struct TrackPage: View {
+  @EnvironmentObject private var store: TimerStore
+
+  var body: some View {
+    let tracks = store.tracks
+    let colors = store.palette
+    let i = min(store.trackIndex, max(0, tracks.count - 1))
+    VStack(alignment: .leading, spacing: 4) {
+      Text("NOW \(i + 1)/\(tracks.count)")
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundColor(colors.label)
+      if tracks.indices.contains(i) {
+        let t = tracks[i]
+        Text(t.t)
+          .font(.system(size: 17, weight: .bold))
+          .foregroundColor(colors.full)
+          .lineLimit(2)
+          .minimumScaleFactor(0.8)
+        if !t.a.isEmpty {
+          Text(t.a).font(.system(size: 13)).foregroundColor(.white).lineLimit(1)
+        }
+        Text(trackDetail(t))
+          .font(.system(size: 12, weight: .medium))
+          .foregroundColor(colors.label)
+          .lineLimit(1)
+      }
+      Spacer(minLength: 2)
+      if tracks.indices.contains(i + 1) {
+        let n = tracks[i + 1]
+        Text("NEXT").font(.system(size: 11, weight: .semibold)).foregroundColor(colors.label)
+        Text(n.a.isEmpty ? n.t : "\(n.t) · \(n.a)")
+          .font(.system(size: 13, weight: .medium))
+          .foregroundColor(.white.opacity(0.8))
+          .lineLimit(1)
+      } else {
+        Text("LAST TRACK").font(.system(size: 11, weight: .semibold)).foregroundColor(colors.label)
+      }
+      HStack(spacing: 6) {
+        Button {
+          store.previousTrack()
+        } label: {
+          Image(systemName: "chevron.left").frame(maxWidth: .infinity)
+        }
+        .disabled(i == 0)
+        Button {
+          store.nextTrack()
+        } label: {
+          Text("Next").bold().frame(maxWidth: .infinity)
+        }
+        .tint(colors.full)
+        .disabled(i >= tracks.count - 1)
+      }
+    }
+    .padding(.horizontal, 4)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .background(Color.black.ignoresSafeArea())
+  }
+}
+
+func trackDetail(_ t: SyncTrack) -> String {
+  var parts: [String] = []
+  if let bpm = t.bpm { parts.append("\(Int(bpm.rounded())) BPM") }
+  if let key = t.key, !key.isEmpty { parts.append(key) }
+  if let d = t.d { parts.append(String(format: "%d:%02d", d / 60, d % 60)) }
+  return parts.joined(separator: " · ")
+}
+
+/// Sync messages and the "new gig from iPhone" offer, shown on the
+/// controls page and the home screen.
+struct SyncBanner: View {
+  @EnvironmentObject private var store: TimerStore
+  @State private var confirmSwitch = false
+
+  var body: some View {
+    VStack(spacing: 6) {
+      if let notice = store.syncNotice {
+        Text(notice)
+          .font(.footnote)
+          .foregroundColor(Color(hex: store.colorHex))
+          .multilineTextAlignment(.center)
+      }
+      if let pending = store.pendingGig {
+        VStack(spacing: 4) {
+          Text("iPhone sent \(pending.title)")
+            .font(.footnote.bold())
+            .multilineTextAlignment(.center)
+          HStack(spacing: 6) {
+            Button("Later") { store.dismissPendingGig() }
+            Button("Switch") { confirmSwitch = true }
+              .tint(Color(hex: store.colorHex))
+          }
+        }
+        .confirmationDialog("End the current timer and switch to \(pending.title)?", isPresented: $confirmSwitch, titleVisibility: .visible) {
+          Button("Switch", role: .destructive) { store.acceptPendingGig() }
+          Button("Cancel", role: .cancel) {}
+        }
+      }
     }
   }
 }
@@ -196,6 +304,7 @@ struct ControlsView: View {
       let phase = run.phase(at: context.date.epochMs)
       ScrollView {
         VStack(spacing: 8) {
+          SyncBanner()
           if phase != .stopped {
             HStack(spacing: 8) {
               HoldButton(title: "−5", tint: colors.full, enabled: store.canAdjust(-step)) {

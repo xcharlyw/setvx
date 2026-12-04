@@ -1,7 +1,7 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, FlatList, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { Button, Card, Chip, Divider, Field, Row, SectionTitle } from "@/components/ui";
 import { ZonePicker } from "@/components/ZonePicker";
@@ -14,6 +14,7 @@ import {
   gigTrackIds,
   gigTracks,
   listPlaylists,
+  listTracks,
   playlistTrackIds,
   playlistTracks,
   saveGig,
@@ -21,6 +22,7 @@ import {
   type Gig,
 } from "@/db/repo";
 import { deviceZone as getDeviceZone } from "@/lib/deviceZone";
+import { describeWatch, isGigOnWatch, resyncWatch, sendGigToWatch, useWatchSync } from "@/lib/watchSync";
 import { colors } from "@/theme/colors";
 
 const PRE_OPTIONS = [5, 10, 15, 20, 30, 45, 60];
@@ -104,6 +106,9 @@ function GigForm({ gig }: { gig: Gig | null }) {
   const [form, setForm] = useState<Form>(() => initialForm(gig, deviceZone));
   const [zoneOpen, setZoneOpen] = useState(false);
   const [playlistOpen, setPlaylistOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const watch = useWatchSync();
+  const watchLine = describeWatch(watch, gig?.id ?? null);
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
 
   const playlists = useDbQuery("playlists", listPlaylists);
@@ -167,7 +172,32 @@ function GigForm({ gig }: { gig: Gig | null }) {
       playlistId: form.playlistId,
     });
     if (form.plan === "fromPlaylist" && form.playlistId != null) setGigPlan(id, playlistTrackIds(form.playlistId));
+    // The watch always gets the latest plan (alerts are rescheduled there).
+    if (isGigOnWatch(id)) resyncWatch();
     router.back();
+  };
+
+  const editable = gig != null && form.plan === "keep";
+  const editPlan = (ids: number[]) => {
+    if (!gig) return;
+    setGigPlan(gig.id, ids);
+    if (isGigOnWatch(gig.id)) resyncWatch();
+  };
+  const move = (i: number, dir: -1 | 1) => {
+    const ids = currentPlan.map((t) => t.id);
+    const j = i + dir;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    editPlan(ids);
+  };
+  const removeAt = (i: number) => editPlan(currentPlan.filter((_, k) => k !== i).map((t) => t.id));
+
+  const send = () => {
+    if (!gig) return;
+    const r = sendGigToWatch(gig.id);
+    if (!r.ok && r.reason !== "notActivated") {
+      Alert.alert("Not sent", describeWatch({ ...watch, sent: { gigId: gig.id, rev: 0, ok: false, reason: r.reason } }, gig.id).text);
+    }
   };
 
   const remove = () => {
@@ -319,20 +349,61 @@ function GigForm({ gig }: { gig: Gig | null }) {
               {shownPlan.length} tracks · {formatDuration(sumDuration(shownPlan))} (set {lengthLabel(form.lengthMin)})
             </Text>
             {shownPlan.map((t, i) => (
-              <Text key={`${i}-${t.id}`} className="text-fg" numberOfLines={1}>
-                <Text className="text-muted">{pad2(i + 1)} </Text>
-                {t.artist ? `${t.artist} – ` : ""}
-                {t.title}
-                <Text className="text-muted">
-                  {"  "}
-                  {[t.bpm ? Math.round(t.bpm) : null, t.key].filter(Boolean).join(" · ")}
+              <View key={`${i}-${t.id}`} className="flex-row items-center gap-2">
+                <Text className="flex-1 text-fg" numberOfLines={1}>
+                  <Text className="text-muted">{pad2(i + 1)} </Text>
+                  {t.artist ? `${t.artist} – ` : ""}
+                  {t.title}
+                  <Text className="text-muted">
+                    {"  "}
+                    {[t.bpm ? Math.round(t.bpm) : null, t.key].filter(Boolean).join(" · ")}
+                  </Text>
                 </Text>
-              </Text>
+                {editable ? (
+                  <View className="flex-row">
+                    <Pressable onPress={() => move(i, -1)} disabled={i === 0} accessibilityLabel={`Move ${t.title} up`} hitSlop={6} className="px-2 py-1">
+                      <Text className={i === 0 ? "text-line" : "text-accent"}>↑</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => move(i, 1)}
+                      disabled={i === shownPlan.length - 1}
+                      accessibilityLabel={`Move ${t.title} down`}
+                      hitSlop={6}
+                      className="px-2 py-1"
+                    >
+                      <Text className={i === shownPlan.length - 1 ? "text-line" : "text-accent"}>↓</Text>
+                    </Pressable>
+                    <Pressable onPress={() => removeAt(i)} accessibilityLabel={`Remove ${t.title}`} hitSlop={6} className="px-2 py-1">
+                      <Text className="text-danger">✕</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+              </View>
             ))}
-            <Text className="text-xs text-muted">Reordering the plan and sending it to the Watch come in the next step.</Text>
           </View>
         ) : null}
+        {editable ? <Button label="+ Add tracks from library" variant="outline" small onPress={() => setAddOpen(true)} /> : null}
+        {!gig ? <Text className="text-xs text-muted">Save the gig to reorder its plan or add single tracks.</Text> : null}
       </View>
+
+      {gig ? (
+        <View className="gap-3">
+          <SectionTitle>APPLE WATCH & BOOTH</SectionTitle>
+          <Card>
+            <Text className={watchLine.tone === "ok" ? "font-bold text-accent" : watchLine.tone === "warn" ? "text-danger" : "text-muted"}>{watchLine.text}</Text>
+            <Button
+              label={watch.sent?.gigId === gig.id ? "Send to Watch again" : "Send to Watch"}
+              variant={watch.sent?.gigId === gig.id ? "outline" : "primary"}
+              disabled={!watch.status.supported}
+              onPress={send}
+            />
+            <Text className="text-xs text-muted">
+              Sends this gig, its alerts, the track plan and your timer color. Later changes to this gig are sent automatically. Late start and ±5 stay in step between iPhone and Watch.
+            </Text>
+            <Button label="Open booth timer (iPhone)" variant="plain" onPress={() => router.push(`/timer?gig=${gig.id}`)} />
+          </Card>
+        </View>
+      ) : null}
 
       <Button label={gig ? "Save changes" : "Save gig"} onPress={save} disabled={!canSave} />
       {gig ? <Button label="Delete gig" variant="danger" onPress={remove} /> : null}
@@ -348,6 +419,14 @@ function GigForm({ gig }: { gig: Gig | null }) {
         }}
         onClose={() => setZoneOpen(false)}
       />
+
+      {gig ? (
+        <AddTracksModal
+          visible={addOpen}
+          onClose={() => setAddOpen(false)}
+          onAdd={(trackId) => editPlan([...currentPlan.map((t) => t.id), trackId])}
+        />
+      ) : null}
 
       <Modal visible={playlistOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setPlaylistOpen(false)}>
         <ScrollView className="flex-1 bg-base" contentContainerClassName="p-5 gap-3 pb-12">
@@ -369,5 +448,56 @@ function GigForm({ gig }: { gig: Gig | null }) {
         </ScrollView>
       </Modal>
     </ScrollView>
+  );
+}
+
+function AddTracksModal({ visible, onClose, onAdd }: { visible: boolean; onClose: () => void; onAdd: (trackId: number) => void }) {
+  const [query, setQuery] = useState("");
+  const [added, setAdded] = useState(0);
+  const tracks = useDbQuery(`tracks:${query}`, () => listTracks(query));
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View className="flex-1 bg-base">
+        <View className="flex-row items-center gap-3 border-b border-line p-4">
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search title, artist or key"
+            placeholderTextColor={colors.muted}
+            autoCorrect={false}
+            keyboardAppearance="dark"
+            className="flex-1 rounded-xl bg-surface-2 px-3 py-3 text-base text-fg"
+          />
+          <Pressable
+            onPress={() => {
+              setAdded(0);
+              onClose();
+            }}
+            accessibilityRole="button"
+            hitSlop={10}
+          >
+            <Text className="font-bold text-accent">{added ? `Done (${added})` : "Close"}</Text>
+          </Pressable>
+        </View>
+        <FlatList
+          data={tracks}
+          keyExtractor={(t) => String(t.id)}
+          keyboardShouldPersistTaps="handled"
+          ItemSeparatorComponent={Divider}
+          renderItem={({ item }) => (
+            <Row
+              title={item.artist ? `${item.artist} – ${item.title}` : item.title}
+              detail={[item.bpm ? `${Math.round(item.bpm)} BPM` : null, item.key, formatDuration(item.durationSec)].filter(Boolean).join(" · ")}
+              right="+"
+              onPress={() => {
+                onAdd(item.id);
+                setAdded((n) => n + 1);
+              }}
+            />
+          )}
+          ListEmptyComponent={<Text className="p-4 text-muted">{query ? `No track matches “${query}”.` : "The library is empty."}</Text>}
+        />
+      </View>
+    </Modal>
   );
 }

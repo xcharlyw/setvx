@@ -4,8 +4,11 @@ name: watch
 # costing an EAS build:
 #   1. `swift test`: the watch's Foundation-only core (targets/watch/Core)
 #      against the same golden vectors as the TypeScript tests.
-#   2. Compile the generated SetVXWatch target for the watch simulator
-#      (no signing, no CocoaPods needed for this target).
+#   2. Compile the generated SetVXWatch target (and the embedded watch-face
+#      complication it depends on) for the watch simulator (no signing, no
+#      CocoaPods needed for these targets).
+#   3. Compile the local Expo module modules/watch-bridge (WatchConnectivity
+#      on the iPhone) through its CocoaPods target, iOS simulator, unsigned.
 # macOS minutes are free while the repo is public; they count 10x against
 # the free quota on a private repo.
 on:
@@ -13,6 +16,7 @@ on:
     branches: ["**"]
     paths:
       - "targets/**"
+      - "modules/**"
       - "test-vectors/**"
       - "swift-tests/**"
       - "Package.swift"
@@ -64,4 +68,40 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" | grep -v "Run script build phase" || true
           xcodebuild -project ios/SetVX.xcodeproj -target SetVXWatch \
             -sdk watchsimulator -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO build -quiet
+
+  ios-module:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prebuild iOS project and install pods
+        env:
+          EXPO_NO_TELEMETRY: "1"
+          CI: "1"
+        run: npx expo prebuild -p ios --clean
+
+      - name: Compile WatchBridge module (iOS simulator, unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/Pods/Pods.xcodeproj -target WatchBridge \
+            -sdk iphonesimulator -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          xcodebuild -project ios/Pods/Pods.xcodeproj -target WatchBridge \
+            -sdk iphonesimulator -configuration Debug \
             CODE_SIGNING_ALLOWED=NO build -quiet

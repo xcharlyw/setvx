@@ -8,8 +8,11 @@ iOS 17.0+, watchOS 10.0+. Read `README.md` for the step plan.
 ## Hard rules
 
 - No login, backend, network API, analytics, ads, purchases or promo links.
-  All data stays on device. Watch sync only via WatchConnectivity through the
-  local Expo module `modules/watch-bridge` — **no App Groups**.
+  All data stays on device. iPhone ↔ Watch sync only via WatchConnectivity
+  through the local Expo module `modules/watch-bridge` — **no App Group on
+  the iPhone app**. The only App Group is watch-only
+  (`group.app.soulvx.setvx.watch`), shared by the watch app and its
+  complication (`targets/watch-widget`).
 - Never commit a Rekordbox XML (`*.xml` is git-ignored; synthetic fixtures
   only under `test/fixtures/`).
 - The owner cannot run Node or Xcode locally. Every command runs in GitHub

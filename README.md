@@ -21,7 +21,7 @@ Minimum OS: **iOS 17.0**, **watchOS 10.0**. Built with Xcode 27 on EAS
 | 2 | Empty watch app on a real watch | done |
 | 3 | Countdown, font, colors, alerts, quick timer, ±5, test vibration, iPhone timer | done |
 | 4 | Gigs and Rekordbox import | **in test** |
-| 5 | Track plan, booth mode, sync | – |
+| 5 | Track plan, booth mode, sync, watch-face complication | **in test** |
 | 6 | Tests, icon, TestFlight | – |
 
 ## Building (no local tools needed)
@@ -93,6 +93,37 @@ Import, or tap the file in Files and choose *Open in SetVX*.
   app's Inbox is deleted after reading. Never commit a real XML: `*.xml` is
   ignored except synthetic fixtures in `test/fixtures/`.
 
+## iPhone ↔ Watch sync
+
+Gig screen › **Send to Watch** (`src/lib/watchSync.ts` →
+`modules/watch-bridge`, WatchConnectivity; no App Groups between the
+devices, no network).
+
+- The iPhone sends the whole state as the *application context*: gig, start
+  instant + zone, length, alert offsets, track plan, timer color. It arrives
+  when the watch wakes; after that the watch works offline. Edits to the gig
+  or its plan are re-sent automatically; the watch reschedules its alerts.
+- The watch confirms with a user-info transfer ("On the Watch ✓ confirmed").
+- **Live changes** (late start, +5/−5, stop, undo) can be made on either
+  device. Each carries a timestamp; the newer change wins on both sides, so
+  a sync never silently drops a change made on the wrist (the watch says
+  "Updated from iPhone · your change kept").
+- If another set is running on the watch when a gig arrives, the watch keeps
+  it and offers *Switch* / *Later* instead of replacing it.
+- Rules: `src/domain/sync.ts` and `targets/watch/Core/SyncCore.swift`,
+  checked by `test-vectors/sync.json` on both sides.
+- Settings › *Play on the Watch* sends a live message (needs the watch app
+  reachable: open SetVX on the watch or raise the wrist).
+
+## Watch-face complication
+
+`targets/watch-widget` (WidgetKit, watchOS 10): rectangular, circular,
+corner and inline. Shows the running countdown (or the next synced gig);
+tapping it opens SetVX. The watch app shares a small snapshot with it
+through a **watch-only** App Group (`group.app.soulvx.setvx.watch`): both
+run on the watch. The iPhone app has no App Group. Add it on the watch: long
+press the watch face › Edit › Complications › SetVX.
+
 ## Project layout
 
 ```
@@ -101,7 +132,8 @@ src/theme/           setup-screen palette (SoulVX lime #d4ff1a)
 src/domain/          pure TypeScript: timer, alerts, colors, time zones, Rekordbox parsing
 src/db/              SQLite schema + repositories (tracks, playlists, gigs, plans)
 targets/watch/       SwiftUI watch app (+ DSEG7Classic-Bold.ttf)
-modules/watch-bridge local Expo module, WatchConnectivity (step 5)
+modules/watch-bridge local Expo module, WatchConnectivity (iPhone side)
+targets/watch-widget/ watch-face complication (WidgetKit)
 assets/fonts/        DSEG7Classic-Bold.ttf for the iPhone (expo-font plugin)
 licenses/            third-party licenses (DSEG: SIL OFL 1.1)
 ```

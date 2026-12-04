@@ -20,6 +20,25 @@ struct HomeView: View {
           .listRowBackground(Color.red)
       }
 
+      SyncBanner()
+        .listRowBackground(Color.clear)
+
+      if let gig = store.syncedGig, gig.plannedStartMs + gig.durationMs > Date().epochMs {
+        Section("Gig from iPhone") {
+          Button {
+            store.openSyncedGig()
+          } label: {
+            VStack(alignment: .leading, spacing: 2) {
+              Text(gig.title).font(.headline).foregroundColor(Color(hex: store.colorHex))
+              Text(gigTimeText(gig)).font(.footnote).foregroundColor(.secondary)
+              if !gig.tracks.isEmpty {
+                Text("\(gig.tracks.count) tracks").font(.footnote).foregroundColor(.secondary)
+              }
+            }
+          }
+        }
+      }
+
       Section("Quick timer") {
         ForEach([60, 90, 120], id: \.self) { minutes in
           Button {
@@ -53,7 +72,7 @@ struct HomeView: View {
       } header: {
         Text("Testing")
       } footer: {
-        Text("Gigs come from the iPhone in a later step. The test gig fires \"set starts soon\" after 1 min, then a 15-min set.")
+        Text("Send real gigs from the iPhone (gig › Send to Watch). The test gig fires \"set starts soon\" after 1 min, then a 15-min set.")
       }
 
       Text(versionText)
@@ -63,6 +82,21 @@ struct HomeView: View {
     }
     .navigationTitle("SetVX")
   }
+}
+
+/// "Sat 23:30 · 90 min" in venue time (plus watch time when different).
+func gigTimeText(_ gig: SyncGig) -> String {
+  let date = Date(epochMs: gig.plannedStartMs)
+  let venue = DateFormatter()
+  venue.dateFormat = "EEE d MMM HH:mm"
+  venue.timeZone = TimeZone(identifier: gig.zone) ?? .current
+  var text = "\(venue.string(from: date)) · \(gig.durationMs / TimerConst.minuteMs) min"
+  if let zone = TimeZone(identifier: gig.zone), zone.secondsFromGMT(for: date) != TimeZone.current.secondsFromGMT(for: date) {
+    let local = DateFormatter()
+    local.dateFormat = "HH:mm"
+    text += " (here \(local.string(from: date)))"
+  }
+  return text
 }
 
 struct CustomDurationView: View {

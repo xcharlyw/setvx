@@ -7,9 +7,17 @@ import { TimerPreview } from "@/components/TimerPreview";
 import { checkColor, contrastOnBlack, hexToHsv, hsvToHex, parseHex, TIMER_COLOR_PRESETS } from "@/domain/color";
 import { playTestPatterns } from "@/lib/alertPatterns";
 import { useTimerColor } from "@/lib/settings";
+import { syncColor, testVibrationOnWatch, useWatchSync } from "@/lib/watchSync";
 
 export default function SettingsScreen() {
-  const [hex, setHex] = useTimerColor();
+  const [hex, setStoredHex] = useTimerColor();
+  // Every color change also goes to the Watch.
+  const setHex = (h: string) => {
+    setStoredHex(h);
+    syncColor(h.toUpperCase());
+  };
+  const watch = useWatchSync();
+  const [watchTest, setWatchTest] = useState("");
   const isPreset = TIMER_COLOR_PRESETS.some((p) => p.hex === hex.toUpperCase());
   const [customOpen, setCustomOpen] = useState(!isPreset);
   const [hsv, setHsv] = useState(() => hexToHsv(hex));
@@ -105,10 +113,33 @@ export default function SettingsScreen() {
         >
           <Text className="font-bold text-accent">{testing ? testStep || "Playing…" : "Play both alert patterns"}</Text>
         </Pressable>
+        <Pressable
+          onPress={async () => {
+            setWatchTest("Sending…");
+            try {
+              await testVibrationOnWatch();
+              setWatchTest("Playing on the Watch ✓");
+            } catch (e) {
+              setWatchTest(e instanceof Error ? e.message : "The Watch did not answer.");
+            }
+          }}
+          disabled={!watch.status.installed}
+          accessibilityRole="button"
+          className={`items-center rounded-xl border py-3 ${watch.status.installed ? "border-accent" : "border-line"}`}
+        >
+          <Text className={`font-bold ${watch.status.installed ? "text-accent" : "text-muted"}`}>Play on the Watch</Text>
+        </Pressable>
         <Text className="text-sm text-muted">
-          1: set starts soon (da-da … da-da) · 2: time left (buzz buzz buzz). On the Watch: SetVX › Test vibration.
-          Triggering the Watch from here arrives with Watch sync.
+          {watchTest ||
+            (watch.status.installed
+              ? watch.status.reachable
+                ? "Watch connected."
+                : "Open SetVX on the Watch (or raise your wrist) so it can be reached."
+              : watch.status.paired
+                ? "SetVX is not installed on the Watch."
+                : "No Apple Watch paired.")}
         </Text>
+        <Text className="text-sm text-muted">1: set starts soon (da-da … da-da) · 2: time left (buzz buzz buzz).</Text>
       </View>
 
       <View className="gap-1 overflow-hidden rounded-2xl bg-surface">
