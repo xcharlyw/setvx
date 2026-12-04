@@ -39,8 +39,9 @@ Settings › Apps › SetVX.
 
 ## Notifications
 
-Timer alerts are local notifications scheduled on your Apple Watch. They
-are not push notifications and involve no server.
+Timer alerts are local notifications scheduled on your Apple Watch and,
+unless you turn it off in Settings, on your iPhone. They are not push
+notifications and involve no server.
 
 ## Deleting your data
 

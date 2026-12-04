@@ -28,7 +28,9 @@ import {
   type TimerRun,
 } from "@/domain/timer";
 import { emptyLive, liveOf, runForGig, syncGigFrom } from "@/domain/sync";
+import * as Bridge from "../modules/watch-bridge";
 import { playPattern } from "@/lib/alertPatterns";
+import { phoneAlertsEnabled } from "@/lib/phoneAlerts";
 import { setLive, useLive } from "@/lib/watchSync";
 import { KEYS, readJSON, useTimerColor, writeJSON } from "@/lib/settings";
 import { useNow } from "@/lib/useNow";
@@ -146,6 +148,8 @@ export default function TimerScreen() {
     fired.current = { ...fired.current, log: markFired(fired.current.log, due) };
     writeJSON(firedKey, { runId: fired.current.runId, log: fired.current.log });
     playing.current = true;
+    // The sound comes from the iPhone notification; only if those are off, play it here.
+    if (!phoneAlertsEnabled()) Bridge.playAlertSound(due[0].kind);
     playPattern(due[0].kind).finally(() => {
       playing.current = false;
     });

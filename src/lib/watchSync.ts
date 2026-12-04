@@ -84,6 +84,14 @@ function storeLive(live: LiveState) {
   scheduleAutoSync();
 }
 
+/** Listen to live changes of any gig (outside React). */
+export function subscribeLive(l: () => void) {
+  liveListeners.add(l);
+  return () => {
+    liveListeners.delete(l);
+  };
+}
+
 /** The live state of a gig, updated when it changes here or on the watch. */
 export function useLive(runId: string): LiveState | null {
   return useSyncExternalStore(

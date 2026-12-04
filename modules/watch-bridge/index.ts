@@ -13,6 +13,8 @@ export interface WatchStatus {
   complicationEnabled?: boolean;
 }
 
+export type AlertPermission = "granted" | "denied" | "undetermined" | "unsupported";
+
 export type SendReason = "unsupported" | "notActivated" | "notPaired" | "notInstalled" | "error";
 
 export interface SendResult {
@@ -26,6 +28,10 @@ interface NativeBridge {
   getLastWatchState(): string | null;
   sendState(json: string): SendResult;
   sendMessage(json: string): Promise<string>;
+  requestAlertPermission(): Promise<boolean>;
+  getAlertPermission(): Promise<AlertPermission>;
+  scheduleAlerts(json: string): void;
+  playAlertSound(kind: string): void;
   addListener(event: "onStatus", listener: (s: WatchStatus) => void): EventSubscription;
   addListener(event: "onWatchState", listener: (e: { json: string }) => void): EventSubscription;
 }
@@ -57,4 +63,30 @@ export function addStatusListener(listener: (s: WatchStatus) => void): EventSubs
 
 export function addWatchStateListener(listener: (json: string) => void): EventSubscription | null {
   return native?.addListener("onWatchState", (e) => listener(e.json)) ?? null;
+}
+
+// ---- iPhone set alerts (local notifications, PhoneAlerts.swift) ----
+
+export interface PhoneAlertItem {
+  id: string;
+  fireAtMs: number;
+  title: string;
+  body: string;
+}
+
+export function requestAlertPermission(): Promise<boolean> {
+  return native?.requestAlertPermission() ?? Promise.resolve(false);
+}
+
+export function getAlertPermission(): Promise<AlertPermission> {
+  return native?.getAlertPermission() ?? Promise.resolve("unsupported");
+}
+
+/** Replaces all pending iPhone set alerts. */
+export function scheduleAlerts(items: PhoneAlertItem[]): void {
+  native?.scheduleAlerts(JSON.stringify(items));
+}
+
+export function playAlertSound(kind: "preStart" | "timeLeft"): void {
+  native?.playAlertSound(kind);
 }

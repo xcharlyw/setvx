@@ -58,6 +58,14 @@ Everything runs on GitHub Actions and EAS Build:
   so the two kinds differ by title ("Set starts in 10 min" / "5 min left").
 - Rescheduled on every change (late start, +5/−5, stop): stable ids, so an
   alert never doubles; alerts in the past or longer than the set are skipped.
+- **iPhone alerts too** (Settings › Alerts on iPhone too, default on):
+  `src/lib/phoneAlerts.ts` schedules the same alert instants as local
+  notifications on the iPhone for every upcoming gig and a running iPhone
+  quick timer (max 60 pending; `src/domain/phoneAlerts.ts`), rescheduled on
+  every change. Native: `modules/watch-bridge/ios/PhoneAlerts.swift`
+  (sound + vibration, shown with sound while SetVX is open). When the
+  iPhone is locked and the Watch is worn, iOS may forward the iPhone alert
+  to the Watch instead of ringing the phone.
 - Alerts use the normal notification level. A Focus mode (Do Not Disturb,
   Sleep…) silences them unless SetVX is on that Focus's **allowed apps**
   list (iPhone Settings › Focus › the Focus › Apps › add SetVX). Time

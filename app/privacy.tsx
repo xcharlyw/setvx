@@ -22,7 +22,7 @@ export default function PrivacyScreen() {
         keep your gigs in step. It never creates, changes or deletes an event and sends nothing anywhere.
       </Text>
       <Text className="text-fg">
-        Timer alerts are local notifications on your Apple Watch. No push notifications, no server.
+        Timer alerts are local notifications on your Apple Watch and iPhone. No push notifications, no server.
       </Text>
       <Text className="text-fg">
         Deleting the app deletes all of its data. Questions: support@soulvx.app.

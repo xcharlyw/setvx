@@ -38,6 +38,9 @@ export function useStoredString(key: string): [string | null, (v: string | null)
   return [value, set];
 }
 
+/** Listen to one stored key (outside React). */
+export const subscribeKey = subscribe;
+
 export function readString(key: string): string | null {
   return read(key);
 }
@@ -66,6 +69,7 @@ export const KEYS = {
   calendarIds: "calendar.ids",
   calendarIgnored: "calendar.ignored",
   calendarStatus: "calendar.status",
+  phoneAlerts: "settings.phoneAlerts",
 } as const;
 
 /** The chosen timer color; falls back to Red if a stored value is unusable. */

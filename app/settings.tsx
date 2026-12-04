@@ -1,12 +1,13 @@
 import { Link } from "expo-router";
 import { useState } from "react";
-import { Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
 
 import { HsvPicker } from "@/components/HsvPicker";
 import { TimerPreview } from "@/components/TimerPreview";
 import { checkColor, contrastOnBlack, hexToHsv, hsvToHex, parseHex, TIMER_COLOR_PRESETS } from "@/domain/color";
 import { playTestPatterns } from "@/lib/alertPatterns";
-import { useTimerColor } from "@/lib/settings";
+import { KEYS, useStoredString, useTimerColor } from "@/lib/settings";
+import { colors } from "@/theme/colors";
 import { syncColor, testVibrationOnWatch, useWatchSync } from "@/lib/watchSync";
 
 export default function SettingsScreen() {
@@ -23,6 +24,7 @@ export default function SettingsScreen() {
   const [hsv, setHsv] = useState(() => hexToHsv(hex));
   const [testStep, setTestStep] = useState("");
   const [testing, setTesting] = useState(false);
+  const [phoneAlerts, setPhoneAlerts] = useStoredString(KEYS.phoneAlerts);
 
   const customHex = hsvToHex(hsv.h, hsv.s, hsv.v);
   const check = checkColor(customHex);
@@ -104,14 +106,34 @@ export default function SettingsScreen() {
       </View>
 
       <View className="gap-3">
-        <Text className="text-xs font-bold tracking-widest text-muted">TEST VIBRATION</Text>
+        <Text className="text-xs font-bold tracking-widest text-muted">ALERTS</Text>
+        <View className="flex-row items-center justify-between rounded-2xl bg-surface p-4">
+          <View className="flex-1 pr-3">
+            <Text className="font-semibold text-fg">Alerts on iPhone too</Text>
+            <Text className="text-sm text-muted">Sound + vibration on the iPhone at the same times as the Watch, even when SetVX is closed.</Text>
+          </View>
+          <Switch
+            value={phoneAlerts !== "off"}
+            onValueChange={(on) => setPhoneAlerts(on ? "on" : "off")}
+            trackColor={{ true: colors.accent }}
+          />
+        </View>
+        <Text className="text-sm text-muted">
+          Both ring when the iPhone is unlocked or in booth mode. When the iPhone is locked and you wear the Watch, iOS may show iPhone alerts on the
+          Watch instead; the Watch still has its own SetVX alerts. Ring/silent switch and Focus apply to the iPhone sound (add SetVX to a Focus&apos;s
+          allowed apps to hear it in Do Not Disturb).
+        </Text>
+      </View>
+
+      <View className="gap-3">
+        <Text className="text-xs font-bold tracking-widest text-muted">TEST ALERTS</Text>
         <Pressable
           onPress={runTest}
           disabled={testing}
           accessibilityRole="button"
           className="items-center rounded-xl border border-accent py-3"
         >
-          <Text className="font-bold text-accent">{testing ? testStep || "Playing…" : "Play both alert patterns"}</Text>
+          <Text className="font-bold text-accent">{testing ? testStep || "Playing…" : "Play both alerts on iPhone"}</Text>
         </Pressable>
         <Pressable
           onPress={async () => {

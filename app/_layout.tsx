@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
 
 import { startCalendarSync } from "@/lib/calendarSync";
+import { startPhoneAlerts } from "@/lib/phoneAlerts";
 import { startWatchSync } from "@/lib/watchSync";
 import { colors } from "@/theme/colors";
 
@@ -15,6 +16,7 @@ export default function RootLayout() {
   useEffect(() => {
     startWatchSync();
     startCalendarSync();
+    startPhoneAlerts();
   }, []);
   // Setup screens are portrait; the timer screen locks itself to landscape.
   useEffect(() => {

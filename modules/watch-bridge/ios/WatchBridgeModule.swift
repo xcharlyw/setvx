@@ -20,6 +20,24 @@ public class WatchBridgeModule: Module {
         self?.sendEvent("onWatchState", ["json": json])
       }
       session.activate()
+      PhoneAlerts.shared.installDelegate()
+    }
+
+    /// iPhone set alerts (local notifications). See PhoneAlerts.swift.
+    AsyncFunction("requestAlertPermission") { (promise: Promise) in
+      PhoneAlerts.shared.requestPermission { promise.resolve($0) }
+    }
+
+    AsyncFunction("getAlertPermission") { (promise: Promise) in
+      PhoneAlerts.shared.permissionStatus { promise.resolve($0) }
+    }
+
+    Function("scheduleAlerts") { (json: String) in
+      PhoneAlerts.shared.replaceAll(json: json)
+    }
+
+    Function("playAlertSound") { (kind: String) in
+      PhoneAlerts.shared.playSound(kind: kind)
     }
 
     Function("getStatus") { () -> [String: Any] in
