@@ -58,10 +58,11 @@ Everything runs on GitHub Actions and EAS Build:
   so the two kinds differ by title ("Set starts in 10 min" / "5 min left").
 - Rescheduled on every change (late start, +5/−5, stop): stable ids, so an
   alert never doubles; alerts in the past or longer than the set are skipped.
-- Alerts are **Time Sensitive**: they come through Focus / Do Not Disturb
-  unless Time Sensitive is turned off for SetVX (Settings › Focus, or the
-  watch's notification settings). Sleep and Theater mode can still silence
-  them.
+- Alerts use the normal notification level. A Focus mode (Do Not Disturb,
+  Sleep…) silences them unless SetVX is on that Focus's **allowed apps**
+  list (iPhone Settings › Focus › the Focus › Apps › add SetVX). Time
+  Sensitive alerts would need a capability that EAS cannot enable through
+  Apple's API, so SetVX does not use it.
 - watchOS returns to the clock face after a while; for long sets set
   *Settings › General › Return to Clock › SetVX › Return to App* on the watch.
 - **Always On** (not on Apple Watch SE): watchOS updates the screen about

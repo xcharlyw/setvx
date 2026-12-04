@@ -20,9 +20,10 @@ module.exports = {
   icon: "../../assets/icon.png",
   entitlements: {
     "com.apple.security.application-groups": ["group.app.soulvx.setvx.watch"],
-    // Set alerts may break through Focus (the user can still turn this off
-    // per app in Settings › Focus). EAS enables the capability on the App ID.
-    "com.apple.developer.usernotifications.time-sensitive": true,
+    // No Time Sensitive entitlement: Apple's API (used by EAS) cannot enable
+    // that capability on the App ID, which fails the build. Alerts use the
+    // normal (active) level; add the user's watch to an allowed-apps Focus
+    // list to get them through Focus.
   },
   colors: {
     // SoulVX lime, same as src/theme/colors.ts `accent`.
