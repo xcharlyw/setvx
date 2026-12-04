@@ -137,8 +137,10 @@ devices, no network).
 `targets/watch-widget` (WidgetKit, watchOS 10): rectangular, circular,
 corner and inline. Shows the running countdown (or the next synced gig);
 tapping it opens SetVX. The watch app shares a small snapshot with it
-through a **watch-only** App Group (`group.app.soulvx.setvx.watch`): both
-run on the watch. The iPhone app has no App Group. Add it on the watch: long
+through a keychain item shared on the watch (keychain group
+`<team>.app.soulvx.setvx.watch.shared`). No App Groups: they would need a
+manual step in the Apple Developer portal, while keychain sharing signs
+automatically on EAS. Add it on the watch: long
 press the watch face › Edit › Complications › SetVX.
 
 ## Project layout

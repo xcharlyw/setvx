@@ -1,8 +1,9 @@
+import Security
 import SwiftUI
 import WidgetKit
 
 // Watch-face complication: the countdown on the watch face, tap to open
-// SetVX. The watch app writes a snapshot into the watch-only App Group and
+// SetVX. The watch app writes a snapshot into a shared keychain item and
 // reloads the timeline on every change (start, ±5, late start, stop, sync).
 // Between reloads the digits run by themselves (Text(timerInterval:)).
 
@@ -18,11 +19,8 @@ struct ComplicationSnapshot: Codable {
   var nextTitle: String?
   var nextStartMs: Int64?
 
-  static let appGroup = "group.app.soulvx.setvx.watch"
-  static let key = "setvx.complication"
-
   static func load() -> ComplicationSnapshot? {
-    guard let data = UserDefaults(suiteName: appGroup)?.data(forKey: key) else { return nil }
+    guard let data = SharedSnapshotStore.load() else { return nil }
     return try? JSONDecoder().decode(ComplicationSnapshot.self, from: data)
   }
 
@@ -275,5 +273,39 @@ struct SetVXComplication: Widget {
     .configurationDisplayName("SetVX")
     .description("Your set countdown on the watch face. Tap to open SetVX.")
     .supportedFamilies([.accessoryRectangular, .accessoryCircular, .accessoryCorner, .accessoryInline])
+  }
+}
+
+/// One small keychain item shared by the watch app and the complication
+/// (keychain-access-groups entitlement; the default group is the shared one).
+/// Same code in targets/watch/ComplicationData.swift and
+/// targets/watch-widget/SetVXComplication.swift — keep in step.
+enum SharedSnapshotStore {
+  static let service = "app.soulvx.setvx.complication"
+  static let account = "snapshot"
+
+  private static var query: [String: Any] {
+    [kSecClass as String: kSecClassGenericPassword,
+     kSecAttrService as String: service,
+     kSecAttrAccount as String: account]
+  }
+
+  static func load() -> Data? {
+    var q = query
+    q[kSecReturnData as String] = true
+    q[kSecMatchLimit as String] = kSecMatchLimitOne
+    var out: AnyObject?
+    guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess else { return nil }
+    return out as? Data
+  }
+
+  static func save(_ data: Data) {
+    let attrs: [String: Any] = [kSecValueData as String: data,
+                                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
+    if SecItemUpdate(query as CFDictionary, attrs as CFDictionary) == errSecItemNotFound {
+      var add = query
+      add.merge(attrs) { _, new in new }
+      SecItemAdd(add as CFDictionary, nil)
+    }
   }
 }

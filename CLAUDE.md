@@ -9,10 +9,12 @@ iOS 17.0+, watchOS 10.0+. Read `README.md` for the step plan.
 
 - No login, backend, network API, analytics, ads, purchases or promo links.
   All data stays on device. iPhone ↔ Watch sync only via WatchConnectivity
-  through the local Expo module `modules/watch-bridge` — **no App Group on
-  the iPhone app**. The only App Group is watch-only
-  (`group.app.soulvx.setvx.watch`), shared by the watch app and its
-  complication (`targets/watch-widget`).
+  through the local Expo module `modules/watch-bridge` — **no App Groups**
+  (EAS can't attach them with the API key). The watch app and its
+  complication (`targets/watch-widget`) share one keychain item
+  (`keychain-access-groups`, `<team>.app.soulvx.setvx.watch.shared`).
+- No capabilities the App Store Connect API can't enable (e.g. Time
+  Sensitive notifications): they fail `eas credentials` in CI.
 - Never commit a Rekordbox XML (`*.xml` is git-ignored; synthetic fixtures
   only under `test/fixtures/`).
 - The owner cannot run Node or Xcode locally. Every command runs in GitHub

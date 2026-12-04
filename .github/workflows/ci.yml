@@ -54,3 +54,7 @@ jobs:
           grep -q 'DSEG7Classic-Bold.ttf' targets/watch/Info.plist
           grep -q 'PRODUCT_BUNDLE_IDENTIFIER = app.soulvx.setvx.watch.widgets;' ios/SetVX.xcodeproj/project.pbxproj
           ! grep -q 'application-groups' ios/SetVX/SetVX.entitlements
+          # No App Groups / Time Sensitive anywhere: EAS can't enable them with the API key.
+          ! grep -rqE 'application-groups|time-sensitive' ios --include='*.entitlements'
+          grep -q 'app.soulvx.setvx.watch.shared' ios/.targets/SetVXWatch/generated.entitlements
+          grep -q 'app.soulvx.setvx.watch.shared' ios/.targets/SetVXComplication/generated.entitlements
