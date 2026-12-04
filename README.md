@@ -22,7 +22,7 @@ Minimum OS: **iOS 17.0**, **watchOS 10.0**. Built with Xcode 27 on EAS
 | 3 | Countdown, font, colors, alerts, quick timer, ±5, test vibration, iPhone timer | done |
 | 4 | Gigs and Rekordbox import | **in test** |
 | 5 | Track plan, booth mode, sync, watch-face complication | **in test** |
-| 6 | Tests, icon, TestFlight | – |
+| 6 | Tests, icon, store texts, privacy policy, TestFlight | **in test** |
 
 ## Building (no local tools needed)
 
@@ -144,8 +144,24 @@ licenses/            third-party licenses (DSEG: SIL OFL 1.1)
   v0.46, SIL Open Font License 1.1 (`licenses/DSEG-OFL-1.1.txt`). The font
   files are bundled unmodified.
 
-## Privacy
+## Privacy and App Store
 
-SetVX collects nothing. Gigs, tracks and settings live in on-device storage
-and are sent only to your own Apple Watch over WatchConnectivity. Full policy
-text follows in step 6.
+SetVX collects nothing: no account, no network, no analytics. Gigs, tracks
+and settings live on the device and go only to your own Apple Watch over
+WatchConnectivity.
+
+- Privacy policy: [`docs/privacy-policy.md`](docs/privacy-policy.md)
+  (also in the app: Settings › Privacy policy).
+- App Store texts, keywords, App Privacy answers, review notes and the
+  screenshot list: [`docs/app-store.md`](docs/app-store.md).
+- App Review can try everything without Rekordbox: Library › *Try it with
+  a demo playlist* adds 16 made-up tracks.
+
+## Tests
+
+`npm test` (Vitest) covers alert times (late start, short sets, quick timer,
+±5 re-arming, grace window), the countdown display and blink, colors, time
+zones / DST gaps and overlaps / after-midnight sets, the streaming
+Rekordbox parser (chunk splits, entities, broken files), re-import merging
+and the iPhone ↔ Watch sync format. `swift test` runs the watch's Swift
+core against the same golden vectors in `test-vectors/`.

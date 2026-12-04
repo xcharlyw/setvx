@@ -30,7 +30,6 @@ final class TimerStore: ObservableObject {
 
   /// Quick timer and default time-left offsets (minutes).
   let defaultTimeLeftOffsets = [10, 5]
-  let defaultPreStartOffsets = [20, 10]
 
   struct UndoState: Equatable {
     var previous: TimerRun
@@ -89,26 +88,6 @@ final class TimerStore: ObservableObject {
   func startQuick(minutes: Int) {
     let now = Date().epochMs
     setRun(TimerRun.quick(id: UUID().uuidString, nowMs: now, minutes: minutes, timeLeftOffsetsMin: defaultTimeLeftOffsets))
-  }
-
-  /// A short gig for testing the pre-start alert without waiting long:
-  /// starts in 11 min (the 10-min "set starts soon" alert fires after 1 min),
-  /// 15-min set (10 and 5 min left fire 5 and 10 min into the set).
-  func startTestGig() {
-    let now = floorToSecond(Date().epochMs)
-    setRun(
-      TimerRun(
-        id: UUID().uuidString,
-        kind: .gig,
-        title: "TEST GIG",
-        plannedStartMs: now + 11 * TimerConst.minuteMs,
-        actualStartMs: nil,
-        durationMs: 15 * TimerConst.minuteMs,
-        adjustMs: 0,
-        stoppedAtMs: nil,
-        preStartOffsetsMin: defaultPreStartOffsets,
-        timeLeftOffsetsMin: defaultTimeLeftOffsets
-      ))
   }
 
   /// Opens the synced gig again (after "Done", or after a quick timer).

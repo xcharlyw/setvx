@@ -67,14 +67,6 @@ struct HomeView: View {
         NavigationLink("Test vibration") { TestVibrationView() }
       }
 
-      Section {
-        Button("Test gig (starts in 11 min)") { store.startTestGig() }
-      } header: {
-        Text("Testing")
-      } footer: {
-        Text("Send real gigs from the iPhone (gig › Send to Watch). The test gig fires \"set starts soon\" after 1 min, then a 15-min set.")
-      }
-
       Text(versionText)
         .font(.footnote)
         .foregroundColor(.secondary)

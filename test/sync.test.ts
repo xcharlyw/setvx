@@ -62,3 +62,15 @@ describe("sync format", () => {
     expect(back.gig!.tracks[0].t).toBe("Track number 0 with a long title");
   });
 });
+
+describe("live state and alerts", () => {
+  it("a late start from the watch moves the time-left alerts and cancels pre-start on the iPhone too", async () => {
+    const { planAlerts } = await import("../src/domain/alerts");
+    const gig = vectors.phoneState.gig!;
+    const late = gig.plannedStartMs + 7 * 60_000;
+    const run = runForGig(gig, { gigId: gig.id, actualStartMs: late, adjustMs: 0, stoppedAtMs: null, editedAtMs: late });
+    const plan = planAlerts(run, late);
+    expect(plan.map((a) => a.id)).toEqual(["left-10", "left-5"]);
+    expect(plan[0].fireAtMs).toBe(late + gig.durationMs - 10 * 60_000);
+  });
+});

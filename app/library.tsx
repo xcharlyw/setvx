@@ -5,7 +5,9 @@ import { FlatList, Pressable, Text, TextInput, View } from "react-native";
 import { Button, Card, Divider, Row, SectionTitle } from "@/components/ui";
 import { formatDuration } from "@/domain/library";
 import { useDbQuery } from "@/db/db";
-import { listPlaylists, listTracks, type Track } from "@/db/repo";
+import { applyImport, listPlaylists, listTracks, type Track } from "@/db/repo";
+import { playlistKey } from "@/domain/rekordbox";
+import { demoLibrary, DEMO_PLAYLIST_PATH } from "@/lib/demoLibrary";
 import { colors } from "@/theme/colors";
 
 function trackDetail(t: Track) {
@@ -80,9 +82,18 @@ export default function LibraryScreen() {
           <Row title={item.artist ? `${item.artist} – ${item.title}` : item.title} detail={trackDetail(item)} right="›" onPress={() => router.push(`/track/${item.id}`)} />
         )}
         ListEmptyComponent={
-          <Text className="px-5 text-muted">
-            {query ? `No track matches “${query}”.` : "No tracks yet. Import a Rekordbox XML or add tracks by hand."}
-          </Text>
+          <View className="gap-3 px-5">
+            <Text className="text-muted">
+              {query ? `No track matches “${query}”.` : "No tracks yet. Import a Rekordbox XML or add tracks by hand."}
+            </Text>
+            {!query ? (
+              <Button
+                label="Try it with a demo playlist"
+                variant="plain"
+                onPress={() => applyImport(demoLibrary(), new Set([playlistKey(DEMO_PLAYLIST_PATH)]))}
+              />
+            ) : null}
+          </View>
         }
       />
     </View>

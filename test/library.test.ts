@@ -77,3 +77,15 @@ describe("helpers", () => {
     expect(parseDuration("")).toBeNull();
   });
 });
+
+describe("demo library", () => {
+  it("is a valid 16-track playlist that never duplicates on re-add", async () => {
+    const { demoLibrary } = await import("../src/lib/demoLibrary");
+    const lib = demoLibrary();
+    expect(lib.playlists[0].trackIds.length).toBe(16);
+    const incoming = [...lib.tracks.values()];
+    expect(planMerge([], incoming).counts.insert).toBe(16);
+    const existing = incoming.map((t, i) => ({ id: i + 1, ...t, fingerprint: fingerprint(t), locallyEdited: false }));
+    expect(planMerge(existing, incoming).counts).toEqual({ insert: 0, update: 0, same: 16, keptLocal: 0 });
+  });
+});
