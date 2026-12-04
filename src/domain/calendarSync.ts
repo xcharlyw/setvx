@@ -1,7 +1,9 @@
 /**
  * Calendar → gigs mirror rules (pure, tested in test/calendarSync.test.ts).
  *
- * - Every timed event in a chosen gig calendar becomes a gig.
+ * - Every timed event in a chosen gig calendar becomes a gig — or, with
+ *   keywords (e.g. "BOOKING"), only the events that mention one. An event
+ *   that stops matching is treated like a deleted one.
  * - When the event moves or is renamed, the gig follows — except for a
  *   field the user changed in SetVX (club name, start or length), which is
  *   kept, like local edits on a Rekordbox re-import.
@@ -11,7 +13,7 @@
  * - A gig the user typed in by hand that matches an event (same club and
  *   start) is linked instead of duplicated.
  */
-import { draftFromEvent, isAlreadyAdded, type CalEvent, type GigDraft } from "./calendarGig";
+import { draftFromEvent, isAlreadyAdded, matchesKeywords, type CalEvent, type GigDraft } from "./calendarGig";
 
 export interface CalSyncEvent extends CalEvent {
   calendarId: string;
@@ -57,6 +59,8 @@ export interface PlanInput {
   calendarIds: string[];
   /** Keys of events whose gig the user deleted in SetVX. */
   ignoredKeys: Set<string>;
+  /** Only events mentioning one of these are gigs (empty = all events). */
+  keywords?: string[];
   nowMs: number;
   /** End of the window the events were read for. */
   windowEndMs: number;
@@ -65,7 +69,8 @@ export interface PlanInput {
 export function planCalendarSync(input: PlanInput): CalAction[] {
   const { gigs, nowMs, windowEndMs, ignoredKeys } = input;
   const chosen = new Set(input.calendarIds);
-  const events = input.events.filter((e) => chosen.has(e.calendarId));
+  const keywords = input.keywords ?? [];
+  const events = input.events.filter((e) => chosen.has(e.calendarId) && matchesKeywords(e, keywords));
   const keys = eventKeys(events);
   const byKey = new Map(gigs.filter((g) => g.calKey).map((g) => [g.calKey!, g]));
   const seen = new Set<string>();
@@ -75,7 +80,7 @@ export function planCalendarSync(input: PlanInput): CalAction[] {
   events.forEach((event, i) => {
     const key = keys[i];
     seen.add(key);
-    const draft = draftFromEvent(event);
+    const draft = draftFromEvent(event, keywords);
     if (!draft) return; // all-day: not a gig
     const link = { key, calendarId: event.calendarId, draft };
     const gig = byKey.get(key);

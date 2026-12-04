@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { draftFromEvent, isAlreadyAdded, lengthFromEvent, upcomingDrafts, type CalEvent } from "../src/domain/calendarGig";
+import { clubFromTitle, draftFromEvent, isAlreadyAdded, lengthFromEvent, matchesKeywords, parseKeywords, upcomingDrafts, type CalEvent } from "../src/domain/calendarGig";
 
 const H = 3_600_000;
 const base = Date.UTC(2026, 11, 12, 22, 0);
@@ -38,5 +38,26 @@ describe("calendar → gig", () => {
   });
   it("keeps a set that is still running", () => {
     expect(upcomingDrafts([ev({})], base + H)).toHaveLength(1);
+  });
+});
+
+describe("booking filter", () => {
+  it("parses keywords", () => {
+    expect(parseKeywords(" BOOKING, dj ,booking\nGig;")).toEqual(["BOOKING", "dj", "Gig"]);
+    expect(parseKeywords("")).toEqual([]);
+    expect(parseKeywords(null)).toEqual([]);
+  });
+  it("matches title, location or notes, case-insensitive; no keywords = all", () => {
+    expect(matchesKeywords(ev({ title: "Booking Tresor" }), ["BOOKING"])).toBe(true);
+    expect(matchesKeywords(ev({ title: "Tresor", notes: "DJ booking confirmed" }), ["booking"])).toBe(true);
+    expect(matchesKeywords(ev({ title: "Dentist" }), ["BOOKING"])).toBe(false);
+    expect(matchesKeywords(ev({ title: "Dentist" }), [])).toBe(true);
+  });
+  it("removes the keyword from the club name", () => {
+    expect(clubFromTitle("BOOKING: Tresor Berlin", ["BOOKING"])).toBe("Tresor Berlin");
+    expect(clubFromTitle("Tresor – Booking", ["booking"])).toBe("Tresor");
+    expect(clubFromTitle("[BOOKING] Watergate (DJ)", ["BOOKING", "DJ"])).toBe("Watergate");
+    expect(clubFromTitle("BOOKING", ["BOOKING"])).toBe("");
+    expect(draftFromEvent(ev({ title: "BOOKING", location: "Berghain" }), ["BOOKING"])?.club).toBe("Berghain");
   });
 });

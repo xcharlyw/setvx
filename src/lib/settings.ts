@@ -45,6 +45,10 @@ export function readString(key: string): string | null {
   return read(key);
 }
 
+export function writeString(key: string, value: string | null) {
+  write(key, value);
+}
+
 export function readJSON<T>(key: string): T | null {
   const raw = read(key);
   if (raw == null) return null;
@@ -69,6 +73,7 @@ export const KEYS = {
   calendarIds: "calendar.ids",
   calendarIgnored: "calendar.ignored",
   calendarStatus: "calendar.status",
+  calendarFilter: "calendar.filter",
   phoneAlerts: "settings.phoneAlerts",
 } as const;
 

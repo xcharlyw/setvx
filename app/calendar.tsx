@@ -7,15 +7,15 @@
 import * as Calendar from "expo-calendar";
 import { router, Stack } from "expo-router";
 import { useEffect, useState } from "react";
-import { Linking, ScrollView, Text, View } from "react-native";
+import { Linking, ScrollView, Text, TextInput, View } from "react-native";
 
 import { Button, Card, Chip, Divider, Row, SectionTitle } from "@/components/ui";
-import { draftFromEvent } from "@/domain/calendarGig";
+import { draftFromEvent, matchesKeywords, parseKeywords } from "@/domain/calendarGig";
 import { eventKeys, type CalSyncEvent } from "@/domain/calendarSync";
 import { summarizeGigTime } from "@/domain/time";
 import { useDbQuery } from "@/db/db";
 import { listGigs } from "@/db/repo";
-import { readCalendarEvents, setChosenCalendarIds, syncCalendars, unignoreKey, type CalendarSyncStatus } from "@/lib/calendarSync";
+import { readCalendarEvents, setCalendarFilter, setChosenCalendarIds, syncCalendars, unignoreKey, type CalendarSyncStatus } from "@/lib/calendarSync";
 import { deviceZone as getDeviceZone } from "@/lib/deviceZone";
 import { KEYS, useStoredString } from "@/lib/settings";
 
@@ -82,6 +82,8 @@ export default function CalendarSyncScreen() {
   const [storedIds] = useStoredString(KEYS.calendarIds);
   const [storedIgnored] = useStoredString(KEYS.calendarIgnored);
   const [storedStatus] = useStoredString(KEYS.calendarStatus);
+  const [storedFilter] = useStoredString(KEYS.calendarFilter);
+  const [filterDraft, setFilterDraft] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [zone] = useState(getDeviceZone);
   const [now] = useState(() => Date.now());
@@ -152,11 +154,26 @@ export default function CalendarSyncScreen() {
 
   const current = loaded && loaded.key === key ? loaded : null;
   const events = current && "events" in current ? current.events : [];
-  const keys = eventKeys(events);
-  const rows = events
-    .map((event, i) => ({ event, key: keys[i], draft: draftFromEvent(event) }))
+  // Same filtering and keys as the sync (src/domain/calendarSync.ts).
+  const keywords = parseKeywords(storedFilter);
+  const matching = events.filter((e) => matchesKeywords(e, keywords));
+  const keys = eventKeys(matching);
+  const upcoming = (list: typeof events) =>
+    list.filter((e) => {
+      const d = draftFromEvent(e, keywords);
+      return d && d.startUtcMs + d.lengthMin * 60_000 > now;
+    });
+  const skipped = upcoming(events).length - upcoming(matching).length;
+  const rows = matching
+    .map((event, i) => ({ event, key: keys[i], draft: draftFromEvent(event, keywords) }))
     .filter((r) => r.draft && r.draft.startUtcMs + r.draft.lengthMin * 60_000 > now)
     .sort((a, b) => a.draft!.startUtcMs - b.draft!.startUtcMs);
+  const filterText = filterDraft ?? storedFilter ?? "";
+  const saveFilter = () => {
+    if (filterDraft == null) return;
+    setCalendarFilter(filterDraft);
+    setFilterDraft(null);
+  };
 
   return (
     <ScrollView className="flex-1 bg-base" contentContainerClassName="p-5 gap-6 pb-12">
@@ -172,8 +189,26 @@ export default function CalendarSyncScreen() {
         ) : (
           <Text className="text-muted">No calendars on this iPhone. Add one in the Calendar app or under Settings › Apps › Calendar.</Text>
         )}
+      </View>
+
+      <View className="gap-2">
+        <SectionTitle>ONLY EVENTS CONTAINING</SectionTitle>
+        <TextInput
+          value={filterText}
+          onChangeText={setFilterDraft}
+          onBlur={saveFilter}
+          onSubmitEditing={saveFilter}
+          placeholder="e.g. BOOKING"
+          placeholderTextColor="#6b6b6b"
+          autoCapitalize="characters"
+          autoCorrect={false}
+          returnKeyType="done"
+          className="rounded-xl bg-surface px-4 py-3 text-base text-fg"
+        />
         <Text className="text-muted">
-          Tip: use a calendar just for gigs. Every timed event in the chosen calendars becomes a gig; all-day events are skipped.
+          {keywords.length
+            ? `Only events with ${keywords.map((k) => `"${k}"`).join(" or ")} in the title, location or notes become gigs (the word is removed from the club name). Others are ignored.`
+            : "Empty: every timed event in the chosen calendars becomes a gig. Using your personal calendar? Enter the word your gig events have, e.g. BOOKING. Several words: separate with commas."}
         </Text>
       </View>
 
@@ -229,8 +264,11 @@ export default function CalendarSyncScreen() {
                 })}
               </Card>
             ) : (
-              <Text className="text-muted">No upcoming events with a start time in these calendars.</Text>
+              <Text className="text-muted">
+                {keywords.length ? "No upcoming events with these words in the chosen calendars." : "No upcoming events with a start time in these calendars."}
+              </Text>
             )}
+            {skipped > 0 ? <Text className="text-xs text-muted">{skipped} other upcoming events ignored (not matching).</Text> : null}
           </View>
         )
       ) : null}

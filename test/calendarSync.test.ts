@@ -64,3 +64,13 @@ describe("calendar sync", () => {
     expect(eventKeys([ev(), ev({ startMs: t1 + 168 * H }), ev({ id: "x" })])).toEqual([`e1@${t1}`, `e1@${t1 + 168 * H}`, "x"]);
   });
 });
+
+describe("calendar sync with keywords", () => {
+  it("only creates gigs for matching events, with the keyword stripped", () => {
+    const a = plan({ events: [ev({ title: "BOOKING Club Nord" }), ev({ id: "e2", title: "Dentist" })], keywords: ["BOOKING"] });
+    expect(a).toEqual([{ kind: "create", key: "e1", calendarId: "c1", draft: { club: "Club Nord", startUtcMs: t1, lengthMin: 120 } }]);
+  });
+  it("removes gigs of events that no longer match", () => {
+    expect(plan({ events: [ev({ title: "Dentist" })], gigs: [gig()], keywords: ["BOOKING"] })).toEqual([{ kind: "delete", gigId: 1, key: "e1" }]);
+  });
+});

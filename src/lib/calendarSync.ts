@@ -8,10 +8,11 @@
 import * as Calendar from "expo-calendar";
 import { AppState } from "react-native";
 
+import { parseKeywords } from "@/domain/calendarGig";
 import { planCalendarSync, type CalSyncEvent } from "@/domain/calendarSync";
 import { applyCalendarActions, listCalendarLinks } from "@/db/repo";
 import { deviceZone } from "@/lib/deviceZone";
-import { KEYS, readJSON, writeJSON } from "@/lib/settings";
+import { KEYS, readJSON, readString, writeJSON, writeString } from "@/lib/settings";
 
 const DAY_MS = 86_400_000;
 export const LOOK_AHEAD_DAYS = 365;
@@ -43,6 +44,17 @@ export function unignoreKey(key: string) {
   void syncCalendars();
 }
 
+/** Only events mentioning one of these words become gigs (empty = all). */
+export function calendarKeywords(): string[] {
+  return parseKeywords(readString(KEYS.calendarFilter));
+}
+
+export function setCalendarFilter(raw: string) {
+  const clean = parseKeywords(raw).join(", ");
+  writeString(KEYS.calendarFilter, clean || null);
+  void syncCalendars();
+}
+
 export function setChosenCalendarIds(ids: string[]) {
   writeJSON(KEYS.calendarIds, ids);
   void syncCalendars();
@@ -67,6 +79,7 @@ function toSyncEvent(e: Awaited<ReturnType<typeof Calendar.listEvents>>[number],
     calendarId,
     title: e.title ?? "",
     location: e.location ?? null,
+    notes: e.notes ?? null,
     startMs: new Date(e.startDate).getTime(),
     endMs: new Date(e.endDate).getTime(),
     allDay: !!e.allDay,
@@ -112,6 +125,7 @@ async function syncOnce() {
       gigs: listCalendarLinks(),
       calendarIds: ids,
       ignoredKeys: new Set(ignoredKeys()),
+      keywords: calendarKeywords(),
       nowMs: now,
       windowEndMs: now + LOOK_AHEAD_DAYS * DAY_MS,
     });

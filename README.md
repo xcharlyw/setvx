@@ -96,7 +96,12 @@ Home › *Calendar sync* (`app/calendar.tsx`, `src/lib/calendarSync.ts`,
 your gigs — any account the iPhone Calendar app shows (iCloud, Google,
 Outlook; Google is added in iOS Settings, SetVX never signs in anywhere).
 
-- Every timed event of the next 12 months becomes a gig (title → club,
+- **Only events containing** (optional, e.g. `BOOKING`): with keywords,
+  only events that mention one (title, location or notes, any case)
+  become gigs, and the keyword is stripped from the club name — so a
+  personal calendar works too. An event that stops matching is handled
+  like a deleted one.
+- Every (matching) timed event of the next 12 months becomes a gig (title → club,
   start, length = end − start rounded to 5 min, default alerts). All-day
   events are skipped.
 - Moved / renamed event → the gig follows, except fields you changed in

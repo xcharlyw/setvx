@@ -8,6 +8,7 @@ export interface CalEvent {
   id: string;
   title: string;
   location: string | null;
+  notes?: string | null;
   startMs: number;
   endMs: number;
   allDay: boolean;
@@ -29,10 +30,47 @@ export function lengthFromEvent(startMs: number, endMs: number): number {
   return Math.min(min, MAX_LENGTH_MIN);
 }
 
+/** "BOOKING, DJ" → ["BOOKING", "DJ"] (comma or new line; duplicates dropped). */
+export function parseKeywords(raw: string | null | undefined): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of (raw ?? "").split(/[,\n;]/)) {
+    const k = part.trim();
+    if (k && !seen.has(k.toLowerCase())) {
+      seen.add(k.toLowerCase());
+      out.push(k);
+    }
+  }
+  return out;
+}
+
+/**
+ * Only events that mention one of the keywords (title, location or notes,
+ * case-insensitive) are gigs. No keywords: every event is a gig.
+ */
+export function matchesKeywords(e: CalEvent, keywords: string[]): boolean {
+  if (!keywords.length) return true;
+  const text = [e.title, e.location ?? "", e.notes ?? ""].join("\n").toLowerCase();
+  return keywords.some((k) => text.includes(k.toLowerCase()));
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** "BOOKING: Tresor Berlin" → "Tresor Berlin" (keywords and separators removed). */
+export function clubFromTitle(title: string, keywords: string[]): string {
+  let t = title;
+  for (const k of keywords) t = t.replace(new RegExp(escapeRe(k), "gi"), " ");
+  return t
+    .replace(/[\[\](){}]/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s:;,.\-–—|/·•#@]+|[\s:;,.\-–—|/·•#@]+$/g, "")
+    .trim();
+}
+
 /** null for all-day events (no start time) and broken dates. */
-export function draftFromEvent(e: CalEvent): GigDraft | null {
+export function draftFromEvent(e: CalEvent, keywords: string[] = []): GigDraft | null {
   if (e.allDay || !Number.isFinite(e.startMs)) return null;
-  const club = e.title.trim() || e.location?.trim() || "Gig";
+  const club = clubFromTitle(e.title, keywords) || e.location?.trim() || "Gig";
   return { club: club.slice(0, 80), startUtcMs: e.startMs, lengthMin: lengthFromEvent(e.startMs, e.endMs) };
 }
 
