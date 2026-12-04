@@ -13,11 +13,10 @@ import { useTimerColor } from "@/lib/settings";
 import { useWatchSync } from "@/lib/watchSync";
 
 function GigRow({ gig, deviceZone, onWatch }: { gig: Gig; deviceZone: string; onWatch: boolean }) {
-  const s = summarizeGigTime(gig.startUtcMs, gig.lengthMin, gig.zone, deviceZone);
+  const s = summarizeGigTime(gig.startUtcMs, gig.lengthMin, deviceZone, deviceZone);
   const details = [
     s.venue,
     s.night,
-    s.device ? `iPhone: ${s.device}` : null,
     [gig.planCount ? `${gig.planCount} tracks planned` : null, onWatch ? "on the Watch ⌚" : null].filter(Boolean).join(" · ") || null,
   ]
     .filter(Boolean)
@@ -68,7 +67,7 @@ export default function HomeScreen() {
           </Card>
         ) : (
           <Card>
-            <Text className="text-muted">No upcoming gigs. Add one with club, date, start time, venue time zone and set length.</Text>
+            <Text className="text-muted">No upcoming gigs. Add one with club, date, start time and set length.</Text>
             <Button label="New gig" onPress={() => router.push("/gig/new")} />
           </Card>
         )}

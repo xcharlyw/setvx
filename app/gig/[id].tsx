@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Alert, FlatList, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { Button, Card, Chip, Divider, Field, Row, SectionTitle } from "@/components/ui";
-import { ZonePicker } from "@/components/ZonePicker";
 import { formatDuration, plansDiffer, sumDuration } from "@/domain/library";
 import { dstMessage, inZone, summarizeGigTime, zonedToUtc } from "@/domain/time";
 import { useDbQuery } from "@/db/db";
@@ -53,13 +52,16 @@ interface Form {
 
 function initialForm(gig: Gig | null, zone: string): Form {
   if (gig) {
-    const r = zonedToUtc({ date: gig.localDate, time: gig.localTime }, gig.zone);
+    // Times always follow the phone's own clock: show the stored instant in
+    // the current device zone (the iPhone/Watch handle travel themselves).
+    const local = inZone(gig.startUtcMs, zone);
+    const r = zonedToUtc({ date: local.date, time: local.time }, zone);
     const dstChoice = r.kind === "ambiguous" ? (r.earlierMs === gig.startUtcMs ? "earlier" : "later") : null;
     return {
       club: gig.club,
-      date: gig.localDate,
-      time: gig.localTime,
-      zone: gig.zone,
+      date: local.date,
+      time: local.time,
+      zone,
       lengthMin: gig.lengthMin,
       pre: gig.preOffsetsMin,
       left: gig.leftOffsetsMin,
@@ -104,7 +106,6 @@ export default function GigScreen() {
 function GigForm({ gig }: { gig: Gig | null }) {
   const [deviceZone] = useState(getDeviceZone);
   const [form, setForm] = useState<Form>(() => initialForm(gig, deviceZone));
-  const [zoneOpen, setZoneOpen] = useState(false);
   const [playlistOpen, setPlaylistOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const watch = useWatchSync();
@@ -128,7 +129,7 @@ function GigForm({ gig }: { gig: Gig | null }) {
           : zoned.laterMs
         : null;
   const problem = zoned.kind === "ok" || (zoned.kind === "ambiguous" && form.dstChoice) ? null : dstMessage(zoned, local, form.zone);
-  const summary = startUtcMs != null ? summarizeGigTime(startUtcMs, form.lengthMin, form.zone, deviceZone) : null;
+  const summary = startUtcMs != null ? summarizeGigTime(startUtcMs, form.lengthMin, form.zone, form.zone) : null;
   const skippedLeft = form.left.filter((m) => m >= form.lengthMin);
   const canSave = form.club.trim().length > 0 && startUtcMs != null;
 
@@ -257,11 +258,6 @@ function GigForm({ gig }: { gig: Gig | null }) {
               onChange={(_, date) => date && set({ time: `${pad2(date.getHours())}:${pad2(date.getMinutes())}`, dstChoice: null })}
             />
           </View>
-          <Divider />
-          <Pressable onPress={() => setZoneOpen(true)} accessibilityRole="button" className="flex-row items-center justify-between">
-            <Text className="text-fg">Venue time zone</Text>
-            <Text className="text-accent">{form.zone.replace(/_/g, " ")} ›</Text>
-          </Pressable>
         </Card>
 
         {problem ? <Text className="font-semibold text-danger">{problem}</Text> : null}
@@ -284,7 +280,6 @@ function GigForm({ gig }: { gig: Gig | null }) {
           <View className="gap-1">
             <Text className="text-base font-bold text-fg">{summary.venue}</Text>
             {summary.night ? <Text className="text-accent">{summary.night}: the set starts after midnight.</Text> : null}
-            {summary.device ? <Text className="text-muted">On this iPhone: {summary.device}</Text> : null}
           </View>
         ) : null}
       </View>
@@ -408,17 +403,6 @@ function GigForm({ gig }: { gig: Gig | null }) {
       <Button label={gig ? "Save changes" : "Save gig"} onPress={save} disabled={!canSave} />
       {gig ? <Button label="Delete gig" variant="danger" onPress={remove} /> : null}
 
-      <ZonePicker
-        visible={zoneOpen}
-        current={form.zone}
-        deviceZone={deviceZone}
-        atMs={startUtcMs ?? Date.UTC(y, m - 1, d, 12)}
-        onPick={(zone) => {
-          set({ zone, dstChoice: null });
-          setZoneOpen(false);
-        }}
-        onClose={() => setZoneOpen(false)}
-      />
 
       {gig ? (
         <AddTracksModal

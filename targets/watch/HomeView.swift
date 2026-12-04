@@ -76,19 +76,11 @@ struct HomeView: View {
   }
 }
 
-/// "Sat 23:30 · 90 min" in venue time (plus watch time when different).
+/// "Sat 4 Jan 23:30 · 90 min" on the watch's own clock.
 func gigTimeText(_ gig: SyncGig) -> String {
-  let date = Date(epochMs: gig.plannedStartMs)
-  let venue = DateFormatter()
-  venue.dateFormat = "EEE d MMM HH:mm"
-  venue.timeZone = TimeZone(identifier: gig.zone) ?? .current
-  var text = "\(venue.string(from: date)) · \(gig.durationMs / TimerConst.minuteMs) min"
-  if let zone = TimeZone(identifier: gig.zone), zone.secondsFromGMT(for: date) != TimeZone.current.secondsFromGMT(for: date) {
-    let local = DateFormatter()
-    local.dateFormat = "HH:mm"
-    text += " (here \(local.string(from: date)))"
-  }
-  return text
+  let f = DateFormatter()
+  f.dateFormat = "EEE d MMM HH:mm"
+  return "\(f.string(from: Date(epochMs: gig.plannedStartMs))) · \(gig.durationMs / TimerConst.minuteMs) min"
 }
 
 struct CustomDurationView: View {

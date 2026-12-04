@@ -13,7 +13,7 @@ to the internet.
 
 ## What stays on your devices
 
-- Gigs (club name, date, start time, venue time zone, set length, alerts).
+- Gigs (club name, date, start time, set length, alerts).
 - Your track library and playlists: title, artist, BPM, key and length,
   either typed in or read from a Rekordbox XML file you choose.
 - Settings such as the timer color.

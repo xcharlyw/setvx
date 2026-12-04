@@ -39,7 +39,7 @@ APPLE WATCH
 • Quick timer: 60, 90, 120 minutes or any length
 
 GIGS
-• Club, date, start time and the venue's time zone
+• Club, date and start time
 • Shows venue time and your phone's time when they differ
 • Handles sets after midnight and daylight-saving changes
 • Choose your own alert times per gig

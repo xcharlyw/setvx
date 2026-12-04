@@ -70,13 +70,15 @@ Everything runs on GitHub Actions and EAS Build:
   down can show 0:00 for up to a minute before the overtime count appears.
 - At most 64 pending notifications per app (SetVX uses up to six).
 
-## Gigs and time zones
+## Gig times
 
-A gig stores its start as a **UTC instant plus the venue's IANA zone**
-(`src/domain/time.ts`). The form shows venue time, adds the iPhone's time when
-its offset differs, and labels 00:00–05:59 starts as "Night of Fri → Sat".
-A start inside a DST gap (e.g. 02:30 on 29 Mar 2026 in Berlin) is refused; a
-start that happens twice (02:30 on 25 Oct 2026) must be chosen explicitly.
+No time zone picker: you enter the start in your iPhone's local time, and
+iPhone and Watch follow their own clocks (they switch zones by themselves
+when you travel). A gig stores its start as a **UTC instant** plus the zone
+it was entered in (`src/domain/time.ts`), so the countdown never shifts.
+00:00–05:59 starts are labelled "Night of Fri → Sat". A start inside a DST
+gap (e.g. 02:30 on 29 Mar 2026 in Berlin) is refused; a start that happens
+twice (02:30 on 25 Oct 2026) must be chosen explicitly.
 
 ## Rekordbox import
 
@@ -131,7 +133,7 @@ press the watch face › Edit › Complications › SetVX.
 ```
 app/                 Expo Router screens (iPhone)
 src/theme/           setup-screen palette (SoulVX lime #d4ff1a)
-src/domain/          pure TypeScript: timer, alerts, colors, time zones, Rekordbox parsing
+src/domain/          pure TypeScript: timer, alerts, colors, gig times, Rekordbox parsing
 src/db/              SQLite schema + repositories (tracks, playlists, gigs, plans)
 targets/watch/       SwiftUI watch app (+ DSEG7Classic-Bold.ttf)
 modules/watch-bridge local Expo module, WatchConnectivity (iPhone side)
