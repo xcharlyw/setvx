@@ -67,10 +67,13 @@ export default function HomeScreen() {
           </Card>
         ) : (
           <Card>
-            <Text className="text-muted">No upcoming gigs. Add one with club, date, start time and set length.</Text>
+            <Text className="text-muted">No upcoming gigs. Add one with club, date, start time and set length, or pick one from your iPhone Calendar.</Text>
             <Button label="New gig" onPress={() => router.push("/gig/new")} />
           </Card>
         )}
+        <Pressable onPress={() => router.push("/calendar")} accessibilityRole="button" hitSlop={6}>
+          <Text className="font-semibold text-accent">📅 Add gigs from Calendar ›</Text>
+        </Pressable>
         {past.length ? (
           <Pressable onPress={() => setShowPast(!showPast)} accessibilityRole="button">
             <Text className="text-muted">

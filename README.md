@@ -80,6 +80,18 @@ it was entered in (`src/domain/time.ts`), so the countdown never shifts.
 gap (e.g. 02:30 on 29 Mar 2026 in Berlin) is refused; a start that happens
 twice (02:30 on 25 Oct 2026) must be chosen explicitly.
 
+## Gigs from the iPhone Calendar
+
+Home › *Add gigs from Calendar* (`app/calendar.tsx`, `expo-calendar`,
+read-only full access). Pick the calendars that hold your gigs (any account
+the iPhone Calendar app shows: iCloud, Google, Outlook — Google is added in
+iOS Settings, SetVX never signs in anywhere). Upcoming timed events of the
+next 12 months are listed; tapping one opens a new gig prefilled with
+title → club, start, and length (end − start, rounded to 5 min, default 90).
+All-day events are skipped; "Added ✓" marks events already saved as a gig
+(same start + club). SetVX never writes to the calendar. Logic:
+`src/domain/calendarGig.ts` + `test/calendarGig.test.ts`.
+
 ## Rekordbox import
 
 Rekordbox: *File › Export Collection in xml format*. On the iPhone: Library ›

@@ -68,6 +68,14 @@ const config: ExpoConfig = {
     // Watch app: generates targets/* into the Xcode project at prebuild.
     "@bacons/apple-targets",
     [
+      "expo-calendar",
+      {
+        // Read-only: gigs from the iPhone Calendar. No reminders.
+        calendarPermission: "SetVX reads the calendars you choose to turn gig events into set timers. It never changes your events.",
+        remindersPermission: false,
+      },
+    ],
+    [
       "expo-font",
       {
         // Embedded natively, so the timer digits never wait for a JS font load.

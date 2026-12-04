@@ -63,6 +63,7 @@ export const KEYS = {
   phonePresetMin: "phoneTimer.presetMin",
   watchSent: "watch.sent",
   watchAck: "watch.ackRev",
+  calendarIds: "calendar.ids",
 } as const;
 
 /** The chosen timer color; falls back to Red if a stored value is unusable. */

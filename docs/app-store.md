@@ -40,7 +40,7 @@ APPLE WATCH
 
 GIGS
 • Club, date and start time
-• Shows venue time and your phone's time when they differ
+• Add gigs from your iPhone Calendar (iCloud, Google, Outlook…), read-only
 • Handles sets after midnight and daylight-saving changes
 • Choose your own alert times per gig
 
@@ -94,6 +94,8 @@ Quick test on iPhone:
    tracks (no Rekordbox file needed).
 3. Home › "+ New gig": enter a club, keep date/time, choose the playlist
    "Demo Set 90 min", save. Open the gig › "Open booth timer".
+   Optional: Home › "Add gigs from Calendar" asks for calendar access
+   (read-only) and lists upcoming events; tap one to prefill a gig.
 
 Apple Watch (optional, needs a paired watch with SetVX installed):
 4. Open the gig › "Send to Watch". On the watch, SetVX shows the gig;

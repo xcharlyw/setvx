@@ -39,6 +39,7 @@ export default function RootLayout() {
         <Stack.Screen name="privacy" options={{ title: "Privacy" }} />
         <Stack.Screen name="library" options={{ title: "Library" }} />
         <Stack.Screen name="import" options={{ title: "Rekordbox import" }} />
+        <Stack.Screen name="calendar" options={{ title: "From Calendar" }} />
         <Stack.Screen name="gig/[id]" options={{ title: "Gig" }} />
         <Stack.Screen name="track/[id]" options={{ title: "Track" }} />
         <Stack.Screen name="playlist/[id]" options={{ title: "Playlist" }} />

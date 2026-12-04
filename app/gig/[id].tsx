@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Alert, FlatList, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { Button, Card, Chip, Divider, Field, Row, SectionTitle } from "@/components/ui";
+import type { GigDraft } from "@/domain/calendarGig";
 import { formatDuration, plansDiffer, sumDuration } from "@/domain/library";
 import { dstMessage, inZone, summarizeGigTime, zonedToUtc } from "@/domain/time";
 import { useDbQuery } from "@/db/db";
@@ -50,7 +51,7 @@ interface Form {
   plan: "keep" | "fromPlaylist";
 }
 
-function initialForm(gig: Gig | null, zone: string): Form {
+function initialForm(gig: Gig | null, zone: string, draft: GigDraft | null): Form {
   if (gig) {
     // Times always follow the phone's own clock: show the stored instant in
     // the current device zone (the iPhone/Watch handle travel themselves).
@@ -70,12 +71,14 @@ function initialForm(gig: Gig | null, zone: string): Form {
       plan: "keep",
     };
   }
+  // From an iPhone Calendar event: club, start and length prefilled.
+  const fromCal = draft ? inZone(draft.startUtcMs, zone) : null;
   return {
-    club: "",
-    date: inZone(Date.now(), zone).date,
-    time: "23:00",
+    club: draft?.club ?? "",
+    date: fromCal?.date ?? inZone(Date.now(), zone).date,
+    time: fromCal?.time ?? "23:00",
     zone,
-    lengthMin: 90,
+    lengthMin: draft?.lengthMin ?? 90,
     pre: [20, 10],
     left: [10, 5],
     playlistId: null,
@@ -89,8 +92,9 @@ function toggle(list: number[], v: number) {
 }
 
 export default function GigScreen() {
-  const params = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; club?: string; start?: string; len?: string }>();
   const gigId = params.id === "new" ? null : Number(params.id);
+  const draft = gigId == null ? draftFromParams(params) : null;
   const gig = useDbQuery(`gig:${gigId}`, () => (gigId == null ? null : getGig(gigId)));
   if (gigId != null && !gig) {
     return (
@@ -100,12 +104,19 @@ export default function GigScreen() {
       </View>
     );
   }
-  return <GigForm key={gigId ?? "new"} gig={gig} />;
+  return <GigForm key={gigId ?? `new-${params.start ?? ""}`} gig={gig} draft={draft} />;
 }
 
-function GigForm({ gig }: { gig: Gig | null }) {
+function draftFromParams(p: { club?: string; start?: string; len?: string }): GigDraft | null {
+  const start = Number(p.start);
+  const len = Number(p.len);
+  if (!p.start || !Number.isFinite(start)) return null;
+  return { club: p.club ?? "", startUtcMs: start, lengthMin: Number.isInteger(len) && len >= 5 && len <= MAX_LENGTH ? len : 90 };
+}
+
+function GigForm({ gig, draft }: { gig: Gig | null; draft: GigDraft | null }) {
   const [deviceZone] = useState(getDeviceZone);
-  const [form, setForm] = useState<Form>(() => initialForm(gig, deviceZone));
+  const [form, setForm] = useState<Form>(() => initialForm(gig, deviceZone, draft));
   const [playlistOpen, setPlaylistOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const watch = useWatchSync();
