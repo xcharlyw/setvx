@@ -1,7 +1,7 @@
 # App Store Connect — SetVX: DJ Set Timer
 
 Copy these into App Store Connect › SetVX › (version) and App Information.
-Language: English (U.K.).
+Two listings: **English (U.K.)** (primary, this section) and **German** (below).
 
 ## App Information
 
@@ -46,7 +46,7 @@ GIGS
 • Choose your own alert times per gig
 
 TRACK PLAN
-• Import playlists from a Rekordbox XML export (File › Export Collection in xml format)
+• Import playlists from Rekordbox: an XML collection export or a single playlist exported as text (.txt)
 • Re-import without duplicates; your own edits are kept
 • Reorder the plan for each gig, or add tracks by hand
 
@@ -63,9 +63,13 @@ dj,timer,countdown,set,gig,booth,club,stage,watch,vibration,playlist,tracklist,a
 
 | Field | Value |
 | --- | --- |
-| Support URL | a page on soulvx.app with the support e-mail (required, must be a web address) |
+| Support URL | https://xcharlyw.github.io/setvx/support |
 | Marketing URL | leave empty |
-| Privacy Policy URL | https://github.com/xcharlyw/setvx/blob/main/docs/privacy-policy.md (works while the repo is public; better: copy the text to soulvx.app/setvx/privacy) |
+| Privacy Policy URL | https://xcharlyw.github.io/setvx/privacy |
+
+Both are GitHub Pages from `docs/` (Settings › Pages › Deploy from branch ›
+`main` › `/docs`). German versions: `/de/support` and `/de/privacy`; in App
+Store Connect set the German localisation's URLs to those.
 
 ## App Privacy
 
@@ -105,8 +109,9 @@ Apple Watch (optional, needs a paired watch with SetVX installed):
    at 10 and 5 minutes left. Settings › Test vibration plays both patterns.
 6. Watch face complication: long-press the face › Edit › SetVX.
 
-Rekordbox import: a Rekordbox "Export Collection in xml format" file can be
-opened via Library › Import or "Open in SetVX" from Files.
+Rekordbox import: a Rekordbox "Export Collection in xml format" file or a
+playlist exported as .txt can be opened via Library › Import or "Open in
+SetVX" from Files.
 ```
 
 ## Screenshots you need
@@ -119,3 +124,74 @@ opened via Library › Import or "Open in SetVX" from Files.
   and quick-timer menu. App Store Connect accepts the SE 44 mm size
   (368 × 448).
 - App icon: taken from the build automatically.
+
+---
+
+# German (de-DE)
+
+In App Store Connect: add the localisation *German* (left column, "+").
+Name, bundle ID, categories, age rating, price and the reviewer notes are
+shared with the English listing (App Review reads English; do not translate
+the reviewer notes). The screenshots can be reused or re-taken.
+
+## Name, subtitle (App Information › German)
+
+| Field | Value |
+| --- | --- |
+| Name (≤ 30) | SetVX: DJ Set Timer |
+| Subtitle (≤ 30) | Countdown für DJ-Sets & Gigs |
+
+## Promotional text (≤ 170)
+
+Ein großer, kabinentauglicher Countdown für dein DJ-Set auf iPhone und Apple Watch, mit Vibrationsalarm vor dem Start und kurz vor Ende deiner Zeit.
+
+## Description
+
+SetVX behält deine Set-Zeit im Blick, damit du die Augen an den Decks lassen kannst.
+
+GROSSER COUNTDOWN
+• 7-Segment-Ziffern auf reinem Schwarz, lesbar quer durch die DJ-Kabine
+• Die letzten fünf Minuten blinken; bei null zählt der Timer die Überzeit weiter
+• Wähle Rot, SoulVX-Limette, Weiß, Hellblau, Bernstein, Pink, Lila oder eine eigene Farbe
+• Kabinenmodus auf dem iPhone: Vollbild quer, das Display bleibt an, solange das Set läuft
+
+APPLE WATCH
+• Der Countdown am Handgelenk und auf dem Zifferblatt (Komplikation)
+• Unterschiedliche Vibrationen für „Set startet gleich“ und „Zeit läuft ab“
+• +5 / −5 mit Schutz vor versehentlichem Tippen, und Rückgängig
+• Später Start berechnet alle Alarme neu
+• Aktueller und nächster Track auf einer zweiten Seite
+• Schnell-Timer: 60, 90, 120 Minuten oder jede beliebige Länge
+
+GIGS
+• Club, Datum und Startzeit
+• Kalender-Sync: Gigs kommen direkt aus deinem iPhone-Kalender (iCloud, Google, Outlook …), nur lesend
+• Dein nächster Gig ist automatisch auf der Watch
+• Kommt mit Sets nach Mitternacht und Zeitumstellungen klar
+• Eigene Alarmzeiten pro Gig
+
+TRACKPLAN
+• Importiere Playlists aus Rekordbox: als XML-Export der Collection oder als einzelne Playlist im Textformat (.txt)
+• Erneuter Import ohne Dubletten; deine eigenen Änderungen bleiben erhalten
+• Plan pro Gig umsortieren oder Tracks von Hand hinzufügen
+
+PRIVAT ENTWORFEN
+Kein Konto, keine Internetverbindung, kein Tracking, keine Werbung. Alles bleibt auf deinem iPhone und deiner eigenen Apple Watch.
+
+Rekordbox ist eine Marke der AlphaTheta Corporation. SetVX steht in keiner Verbindung zu AlphaTheta.
+
+## Keywords (≤ 100, no spaces after commas)
+
+dj,timer,countdown,set,gig,kabine,club,bühne,watch,vibration,playlist,trackliste,alarm,überzeit
+
+## URLs (German localisation)
+
+| Field | Value |
+| --- | --- |
+| Support URL | https://xcharlyw.github.io/setvx/de/support |
+| Marketing URL | leave empty |
+| Privacy Policy URL | https://xcharlyw.github.io/setvx/de/privacy |
+
+## App Privacy
+
+Not localised: same answer as above ("Data Not Collected").

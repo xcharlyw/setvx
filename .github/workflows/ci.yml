@@ -58,3 +58,6 @@ jobs:
           ! grep -rqE 'application-groups|time-sensitive' ios --include='*.entitlements'
           grep -q 'app.soulvx.setvx.watch.shared' ios/.targets/SetVXWatch/generated.entitlements
           grep -q 'app.soulvx.setvx.watch.shared' ios/.targets/SetVXComplication/generated.entitlements
+          # App Store: a privacy manifest for the iPhone app, the watch app and the
+          # complication, plus a valid app icon.
+          python3 scripts/check-privacy-manifests.py

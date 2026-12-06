@@ -20,9 +20,13 @@ Minimum OS: **iOS 17.0**, **watchOS 10.0**. Built with Xcode 27 on EAS
 | 1 | Plan | done |
 | 2 | Empty watch app on a real watch | done |
 | 3 | Countdown, font, colors, alerts, quick timer, ±5, test vibration, iPhone timer | done |
-| 4 | Gigs and Rekordbox import | **in test** |
-| 5 | Track plan, booth mode, sync, watch-face complication | **in test** |
-| 6 | Tests, icon, store texts, privacy policy, TestFlight | **in test** |
+| 4 | Gigs and Rekordbox import (XML and playlist .txt) | done (tested on device) |
+| 5 | Track plan, booth mode, sync, watch-face complication | done (tested on device) |
+| 6 | Tests, icon, store texts, privacy policy, TestFlight | done |
+| 7 | App Store release | **ready to submit**, see the [release checklist](#release-checklist) |
+
+Also built: calendar sync with a keyword filter, automatic Watch sync and
+alerts on the iPhone as well as the Watch.
 
 ## Building (no local tools needed)
 
@@ -200,12 +204,51 @@ SetVX collects nothing: no account, no network, no analytics. Gigs, tracks
 and settings live on the device and go only to your own Apple Watch over
 WatchConnectivity.
 
-- Privacy policy: [`docs/privacy-policy.md`](docs/privacy-policy.md)
-  (also in the app: Settings › Privacy policy).
+- Privacy policy: [`docs/privacy.md`](docs/privacy.md), published at
+  <https://xcharlyw.github.io/setvx/privacy> (German: `/de/privacy`); also in
+  the app: Settings › Privacy policy. Support page:
+  <https://xcharlyw.github.io/setvx/support> (German: `/de/support`).
+- The web pages are GitHub Pages from `docs/` (Settings › Pages › Deploy
+  from branch › `main` › `/docs`). Opening them from the app happens in
+  Safari when the user taps a link; the app itself makes no network request.
+- Privacy manifests (`PrivacyInfo.xcprivacy`): `targets/watch/`,
+  `targets/watch-widget/` and, for the iPhone app, `ios.privacyManifests` in
+  `app.config.ts` (the `ios/` folder is generated). CI runs
+  `scripts/check-privacy-manifests.py`, which fails if one is missing or
+  invalid, and also checks that `assets/icon.png` is 1024×1024 without alpha.
+  If you start using another "required reason" API (file timestamps, boot
+  time, disk space, UserDefaults…), add it to the matching manifest.
 - App Store texts, keywords, App Privacy answers, review notes and the
   screenshot list: [`docs/app-store.md`](docs/app-store.md).
 - App Review can try everything without Rekordbox: Library › *Try it with
   a demo playlist* adds 16 made-up tracks.
+
+## License
+
+MIT, Copyright (c) 2026 Karl Wimmer: see [`LICENSE`](LICENSE). The DSEG
+font keeps its own license (SIL OFL 1.1, `licenses/DSEG-OFL-1.1.txt`).
+
+## Release checklist
+
+Before every App Store submission:
+
+- [ ] `npx tsc --noEmit`, `npx eslint .`, `npm test`, `swift test` and the CI
+      workflows (`ci`, `watch`) are green on `main`.
+- [ ] `docs/app-store.md` is current (English and German listing, URLs).
+- [ ] GitHub Pages is on (Settings › Pages › `main` › `/docs`) and these load:
+      `/privacy`, `/support`, `/de/privacy`, `/de/support` under
+      <https://xcharlyw.github.io/setvx/>.
+- [ ] Start the EAS build by hand: Actions › eas-build › Run workflow ›
+      profile `production`, TestFlight ticked. Wait for the TestFlight email.
+- [ ] On a real iPhone and Apple Watch with that build: a full 90-minute set
+      with the screen off (pre-start and time-left alerts on both devices),
+      calendar sync, Rekordbox import (XML and .txt), complication on the
+      watch face, +5/−5 and late start.
+- [ ] Screenshots: iPhone 6.9" (3–5) and one Apple Watch set.
+- [ ] App Store Connect: price Free, categories, age rating 4+, App Privacy
+      "Data Not Collected", support and privacy URLs, reviewer notes,
+      German localisation.
+- [ ] Select the build, submit for review.
 
 ## Tests
 

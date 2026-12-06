@@ -11,6 +11,7 @@ export default function CreditsScreen() {
         0.46, bundled unmodified under the SIL Open Font License 1.1.
       </Text>
       <Text className="text-fg">SetVX by SoulVX. Built with Expo and React Native.</Text>
+      <Text className="text-fg">SetVX is open source under the MIT license (github.com/xcharlyw/setvx). Copyright 2026 Karl Wimmer.</Text>
       <Text className="mt-2 text-xs font-bold tracking-widest text-muted">DSEG LICENSE</Text>
       <Text className="font-mono text-xs text-muted">{DSEG_LICENSE_TEXT}</Text>
     </ScrollView>

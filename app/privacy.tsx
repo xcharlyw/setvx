@@ -1,4 +1,6 @@
-import { ScrollView, Text } from "react-native";
+import { Linking, Pressable, ScrollView, Text } from "react-native";
+
+import { PRIVACY_URL, SUPPORT_EMAIL, SUPPORT_URL } from "@/lib/links";
 
 export default function PrivacyScreen() {
   return (
@@ -25,8 +27,14 @@ export default function PrivacyScreen() {
         Timer alerts are local notifications on your Apple Watch and iPhone. No push notifications, no server.
       </Text>
       <Text className="text-fg">
-        Deleting the app deletes all of its data. Questions: support@soulvx.app.
+        Deleting the app deletes all of its data. Questions: {SUPPORT_EMAIL}.
       </Text>
+      <Pressable onPress={() => Linking.openURL(PRIVACY_URL)} accessibilityRole="link">
+        <Text className="text-accent">Online version (English / Deutsch): {PRIVACY_URL}</Text>
+      </Pressable>
+      <Pressable onPress={() => Linking.openURL(SUPPORT_URL)} accessibilityRole="link">
+        <Text className="text-accent">Support: {SUPPORT_URL}</Text>
+      </Pressable>
     </ScrollView>
   );
 }
