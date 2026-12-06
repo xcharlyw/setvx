@@ -31,6 +31,21 @@ const config: ExpoConfig = {
     // iPhone only (no iPad layout, no 13" screenshots needed).
     supportsTablet: false,
     userInterfaceStyle: "dark",
+    // Privacy manifest of the iPhone app (ios/ is generated at build time, so
+    // it is declared here). No tracking, no collected data. Required-reason
+    // APIs used by the app, the Expo/React Native runtime and our own
+    // watch-bridge module (UserDefaults: last Watch state).
+    privacyManifests: {
+      NSPrivacyTracking: false,
+      NSPrivacyTrackingDomains: [],
+      NSPrivacyCollectedDataTypes: [],
+      NSPrivacyAccessedAPITypes: [
+        { NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryUserDefaults", NSPrivacyAccessedAPITypeReasons: ["CA92.1"] },
+        { NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryFileTimestamp", NSPrivacyAccessedAPITypeReasons: ["C617.1", "0A2A.1"] },
+        { NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategorySystemBootTime", NSPrivacyAccessedAPITypeReasons: ["35F9.1"] },
+        { NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryDiskSpace", NSPrivacyAccessedAPITypeReasons: ["E174.1", "85F4.1"] },
+      ],
+    },
     infoPlist: {
       // No networking at all, so nothing beyond export-exempt encryption.
       ITSAppUsesNonExemptEncryption: false,

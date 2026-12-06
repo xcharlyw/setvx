@@ -15,6 +15,11 @@ iOS 17.0+, watchOS 10.0+. Read `README.md` for the step plan.
   (`keychain-access-groups`, `<team>.app.soulvx.setvx.watch.shared`).
 - No capabilities the App Store Connect API can't enable (e.g. Time
   Sensitive notifications): they fail `eas credentials` in CI.
+- Privacy manifests: the watch app and the complication each ship a
+  `PrivacyInfo.xcprivacy` in their `targets/` folder, the iPhone app declares
+  its own under `ios.privacyManifests` in `app.config.ts`. A new
+  "required reason" API (UserDefaults, file timestamps, boot time, disk space)
+  needs an entry; CI runs `scripts/check-privacy-manifests.py`.
 - Never commit a Rekordbox XML (`*.xml` is git-ignored; synthetic fixtures
   only under `test/fixtures/`).
 - The owner cannot run Node or Xcode locally. Every command runs in GitHub

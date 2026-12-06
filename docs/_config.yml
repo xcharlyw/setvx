@@ -1,0 +1,10 @@
+# GitHub Pages (Settings › Pages › Deploy from branch › main › /docs)
+# https://xcharlyw.github.io/setvx/
+title: SetVX
+description: SetVX, a free DJ set timer for iPhone and Apple Watch
+theme: jekyll-theme-minimal
+url: https://xcharlyw.github.io
+baseurl: /setvx
+# Internal notes, not public pages.
+exclude:
+  - app-store.md

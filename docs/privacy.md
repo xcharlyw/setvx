@@ -1,6 +1,14 @@
+---
+layout: default
+title: SetVX Privacy Policy
+permalink: /privacy
+---
+
 # SetVX: DJ Set Timer — Privacy Policy
 
-_Last updated: 4 December 2026_
+[Deutsch]({{ '/de/privacy' | relative_url }}) · [Support]({{ '/support' | relative_url }})
+
+_Last updated: 6 December 2026_
 
 SetVX is made by SoulVX. This policy covers the SetVX app for iPhone and
 Apple Watch.
@@ -15,7 +23,8 @@ to the internet.
 
 - Gigs (club name, date, start time, set length, alerts).
 - Your track library and playlists: title, artist, BPM, key and length,
-  either typed in or read from a Rekordbox XML file you choose.
+  either typed in or read from a Rekordbox XML or playlist text file you
+  choose.
 - Settings such as the timer color.
 
 This data is stored only on your iPhone and, for the gig you send, on your
