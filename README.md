@@ -225,7 +225,7 @@ WatchConnectivity.
 
 ## License
 
-MIT, Copyright (c) 2026 Charly Wimmer: see [`LICENSE`](LICENSE). The DSEG
+MIT, Copyright (c) 2026 Karl Wimmer: see [`LICENSE`](LICENSE). The DSEG
 font keeps its own license (SIL OFL 1.1, `licenses/DSEG-OFL-1.1.txt`).
 
 ## Release checklist
