@@ -68,4 +68,4 @@ address with a new date.
 
 ## Contact
 
-support@soulvx.app
+wimmer.charly@gmail.com or [GitHub issues](https://github.com/xcharlyw/setvx/issues)

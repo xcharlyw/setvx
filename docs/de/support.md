@@ -11,7 +11,7 @@ lang: de
 
 SetVX ist ein kostenloser DJ-Set-Timer für iPhone und Apple Watch von SoulVX.
 
-**Kontakt:** [support@soulvx.app](mailto:support@soulvx.app)
+**Kontakt:** [wimmer.charly@gmail.com](mailto:wimmer.charly@gmail.com) oder [GitHub Issues](https://github.com/xcharlyw/setvx/issues)
 
 Bitte nenne uns dein iPhone-Modell, dein Apple-Watch-Modell, die Versionen
 von iOS / watchOS und was du erwartet hast. SetVX erhebt keine Daten, wir

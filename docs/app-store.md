@@ -84,7 +84,7 @@ no questions on upload.
 ## App Review information
 
 - Sign-in required: **No**
-- Contact: your name, phone, support@soulvx.app
+- Contact: your name, phone, wimmer.charly@gmail.com
 
 Notes for the reviewer (paste as is):
 
