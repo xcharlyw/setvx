@@ -20,8 +20,11 @@ struct HomeView: View {
           .listRowBackground(Color.red)
       }
 
-      SyncBanner()
-        .listRowBackground(Color.clear)
+      // Only a row while there is something to show: an empty row left a gap above the lists.
+      if store.syncNotice != nil || store.pendingGig != nil {
+        SyncBanner()
+          .listRowBackground(Color.clear)
+      }
 
       if let gig = store.syncedGig, gig.plannedStartMs + gig.durationMs > Date().epochMs {
         Section("Gig from iPhone") {

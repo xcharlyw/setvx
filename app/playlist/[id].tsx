@@ -1,14 +1,22 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { Alert, FlatList, Text, View } from "react-native";
+import { Alert, FlatList, Text, TextInput, View } from "react-native";
 
 import { Button, Divider, Row } from "@/components/ui";
 import { formatDuration, sumDuration } from "@/domain/library";
 import { useDbQuery } from "@/db/db";
-import { deletePlaylist, listPlaylists, playlistTracks } from "@/db/repo";
+import {
+  deletePlaylist,
+  listPlaylists,
+  playlistTracks,
+  renamePlaylist,
+} from "@/db/repo";
+import { colors } from "@/theme/colors";
 
 export default function PlaylistScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
-  const playlist = useDbQuery("playlists", listPlaylists).find((p) => p.id === id);
+  const playlist = useDbQuery("playlists", listPlaylists).find(
+    (p) => p.id === id,
+  );
   const tracks = useDbQuery(`playlistTracks:${id}`, () => playlistTracks(id));
 
   if (!playlist) {
@@ -21,17 +29,21 @@ export default function PlaylistScreen() {
   }
 
   const remove = () =>
-    Alert.alert("Remove playlist?", "Its tracks stay in the library. Gigs using it keep their track plan.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Remove",
-        style: "destructive",
-        onPress: () => {
-          deletePlaylist(id);
-          router.back();
+    Alert.alert(
+      "Remove playlist?",
+      "Its tracks stay in the library. Gigs using it keep their track plan.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: () => {
+            deletePlaylist(id);
+            router.back();
+          },
         },
-      },
-    ]);
+      ],
+    );
 
   return (
     <View className="flex-1 bg-base">
@@ -42,15 +54,35 @@ export default function PlaylistScreen() {
         ItemSeparatorComponent={Divider}
         contentContainerClassName="pb-12"
         ListHeaderComponent={
-          <Text className="p-5 text-muted">
-            {playlist.pathLabel} · {tracks.length} tracks · {formatDuration(sumDuration(tracks))} · imported{" "}
-            {new Date(playlist.importedAt).toLocaleDateString()}
-          </Text>
+          <View className="gap-3 p-5">
+            <TextInput
+              key={playlist.name}
+              defaultValue={playlist.name}
+              onEndEditing={(e) => renamePlaylist(id, e.nativeEvent.text)}
+              autoCorrect={false}
+              returnKeyType="done"
+              keyboardAppearance="dark"
+              placeholder="Playlist name"
+              placeholderTextColor={colors.muted}
+              className="rounded-xl bg-surface-2 px-3 py-3 text-base text-fg"
+            />
+            <Text className="text-muted">
+              {playlist.pathLabel} · {tracks.length} tracks ·{" "}
+              {formatDuration(sumDuration(tracks))} · imported{" "}
+              {new Date(playlist.importedAt).toLocaleDateString()}
+            </Text>
+          </View>
         }
         renderItem={({ item, index }) => (
           <Row
             title={`${index + 1}. ${item.artist ? `${item.artist} – ` : ""}${item.title}`}
-            detail={[item.bpm ? `${Math.round(item.bpm)} BPM` : null, item.key, formatDuration(item.durationSec)].filter(Boolean).join(" · ")}
+            detail={[
+              item.bpm ? `${Math.round(item.bpm)} BPM` : null,
+              item.key,
+              formatDuration(item.durationSec),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
             onPress={() => router.push(`/track/${item.id}`)}
           />
         )}
