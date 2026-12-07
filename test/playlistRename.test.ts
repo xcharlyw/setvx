@@ -1,4 +1,5 @@
 /// <reference types="node" />
+/* eslint-disable import/first -- imports must come after vi.mock() */
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
