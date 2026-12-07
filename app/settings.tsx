@@ -1,13 +1,12 @@
 import { Link } from "expo-router";
 import { useState } from "react";
-import { Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Pressable, ScrollView, Switch, Text, View } from "react-native";
 
 import { HsvPicker } from "@/components/HsvPicker";
 import { TimerPreview } from "@/components/TimerPreview";
 import { checkColor, contrastOnBlack, hexToHsv, hsvToHex, parseHex, TIMER_COLOR_PRESETS } from "@/domain/color";
 import { playTestPatterns } from "@/lib/alertPatterns";
 import { KEYS, useStoredString, useTimerColor } from "@/lib/settings";
-import { SUPPORT_EMAIL, SUPPORT_URL } from "@/lib/links";
 import { colors } from "@/theme/colors";
 import { syncColor, testVibrationOnWatch, useWatchSync } from "@/lib/watchSync";
 
@@ -171,12 +170,11 @@ export default function SettingsScreen() {
             <Text className="text-fg">Privacy policy</Text>
           </Pressable>
         </Link>
-        <Pressable className="p-4" onPress={() => Linking.openURL(SUPPORT_URL)} accessibilityRole="link">
-          <Text className="text-fg">Support page</Text>
-        </Pressable>
-        <Pressable className="p-4" onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} accessibilityRole="link">
-          <Text className="text-fg">E-mail · {SUPPORT_EMAIL}</Text>
-        </Pressable>
+        <Link href="/support" asChild>
+          <Pressable className="p-4">
+            <Text className="text-fg">Support</Text>
+          </Pressable>
+        </Link>
         <Link href="/credits" asChild>
           <Pressable className="p-4">
             <Text className="text-fg">Credits & licenses</Text>
