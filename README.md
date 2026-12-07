@@ -211,9 +211,11 @@ WatchConnectivity.
 - The web pages are GitHub Pages from `docs/` (Settings › Pages › Deploy
   from branch › `main` › `/docs`). Opening them from the app happens in
   Safari when the user taps a link; the app itself makes no network request.
-- Privacy manifests (`PrivacyInfo.xcprivacy`): `targets/watch/`,
-  `targets/watch-widget/` and, for the iPhone app, `ios.privacyManifests` in
-  `app.config.ts` (the `ios/` folder is generated). CI runs
+- Privacy manifests (`PrivacyInfo.xcprivacy`): the iPhone app declares its
+  manifest in `ios.privacyManifests` in `app.config.ts` (the `ios/` folder is
+  generated); React Native's aggregation copies it into the watch app as
+  well (so `targets/watch/` must not hold a second one), and the complication
+  has its own in `targets/watch-widget/`. CI runs
   `scripts/check-privacy-manifests.py`, which fails if one is missing or
   invalid, and also checks that `assets/icon.png` is 1024×1024 without alpha.
   If you start using another "required reason" API (file timestamps, boot

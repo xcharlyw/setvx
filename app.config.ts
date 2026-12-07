@@ -34,7 +34,9 @@ const config: ExpoConfig = {
     // Privacy manifest of the iPhone app (ios/ is generated at build time, so
     // it is declared here). No tracking, no collected data. Required-reason
     // APIs used by the app, the Expo/React Native runtime and our own
-    // watch-bridge module (UserDefaults: last Watch state).
+    // watch-bridge module (UserDefaults: last Watch state). React Native's
+    // privacy aggregation also copies this manifest into the Watch app target
+    // (which uses UserDefaults too, CA92.1), so the watch folder has none.
     privacyManifests: {
       NSPrivacyTracking: false,
       NSPrivacyTrackingDomains: [],
