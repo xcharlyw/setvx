@@ -21,24 +21,6 @@ import {
 import { colors } from "@/theme/colors";
 import { cleanUpInboxCopy, readRekordboxFile } from "@/lib/rekordboxFile";
 
-/** Applies the names typed in the preview: renames the chosen playlists (last path segment) and re-keys the selection. */
-function withNames(
-  lib: RbLibrary,
-  selection: ReadonlySet<string>,
-  names: Record<string, string>,
-): { lib: RbLibrary; selection: Set<string> } {
-  const next = new Set<string>();
-  const playlists = lib.playlists.map((p) => {
-    const key = playlistKey(p.path);
-    if (!selection.has(key)) return p;
-    const name = (names[key] ?? p.name).trim() || p.name;
-    const renamed = { ...p, name, path: [...p.path.slice(0, -1), name] };
-    next.add(playlistKey(renamed.path));
-    return renamed;
-  });
-  return { lib: { ...lib, playlists }, selection: next };
-}
-
 type Stage =
   | { kind: "idle" }
   | { kind: "reading"; progress: number; name: string }
@@ -356,9 +338,7 @@ export default function ImportScreen() {
             .filter((p) => selection.has(playlistKey(p.path)))
             .map((p, i) => {
               const key = playlistKey(p.path);
-              const info = preview.playlists.find(
-                (x) => x.name === (names[key]?.trim() || p.name),
-              );
+              const info = preview.playlists.find((x) => x.key === key);
               return (
                 <View key={key}>
                   {i > 0 ? <Divider /> : null}
@@ -372,12 +352,18 @@ export default function ImportScreen() {
                         setNames((n) => ({ ...n, [key]: v }))
                       }
                       onEndEditing={() => {
-                        const w = withNames(lib, selection, names);
+                        // An emptied field falls back to the original name.
+                        const typed = names[key];
+                        const next =
+                          typed !== undefined && !typed.trim()
+                            ? { ...names, [key]: p.name }
+                            : names;
+                        setNames(next);
                         setStage({
                           kind: "preview",
                           lib,
                           name: stage.name,
-                          preview: previewImport(w.lib, w.selection),
+                          preview: previewImport(lib, selection, next),
                         });
                       }}
                       autoCorrect={false}
@@ -415,10 +401,9 @@ export default function ImportScreen() {
           onPress={() => {
             try {
               setResolved({});
-              const w = withNames(lib, selection, names);
               setStage({
                 kind: "done",
-                result: applyImport(w.lib, w.selection),
+                result: applyImport(lib, selection, names),
               });
             } catch (e) {
               setStage({

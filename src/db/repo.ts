@@ -505,6 +505,7 @@ export function setGigPlan(gigId: number, trackIds: readonly number[]) {
 export interface ImportPreview {
   tracks: { insert: number; update: number; same: number; keptLocal: number };
   playlists: {
+    key: string;
     name: string;
     pathLabel: string;
     trackCount: number;
@@ -517,6 +518,18 @@ function existingTracks(): ExistingTrack[] {
   return db()
     .getAllSync<TrackRow>(`SELECT ${TRACK_COLS} FROM tracks t`)
     .map((r) => ({ ...toTrack(r), fingerprint: r.fingerprint }));
+}
+
+/** Names typed by the user, keyed by the source playlist's key. Only name/path label change, never the key. */
+export type PlaylistNames = Readonly<Record<string, string>>;
+
+/** Display name and path label of a playlist: the typed name, or the original when it is empty. */
+export function playlistDisplay(
+  p: { path: string[]; name: string },
+  names?: PlaylistNames,
+): { name: string; pathLabel: string } {
+  const name = names?.[playlistKey(p.path)]?.trim() || p.name;
+  return { name, pathLabel: playlistPathLabel([...p.path.slice(0, -1), name]) };
 }
 
 function selected(lib: RbLibrary, keys: ReadonlySet<string>) {
@@ -537,6 +550,7 @@ function selected(lib: RbLibrary, keys: ReadonlySet<string>) {
 export function previewImport(
   lib: RbLibrary,
   keys: ReadonlySet<string>,
+  names?: PlaylistNames,
 ): ImportPreview {
   const { playlists, incoming } = selected(lib, keys);
   const plan = planMerge(existingTracks(), incoming);
@@ -548,8 +562,8 @@ export function previewImport(
   return {
     tracks: plan.counts,
     playlists: playlists.map((p) => ({
-      name: p.name,
-      pathLabel: playlistPathLabel(p.path),
+      key: playlistKey(p.path),
+      ...playlistDisplay(p, names),
       trackCount: p.trackIds.length,
       missing: p.missing,
       isNew: !known.has(playlistKey(p.path)),
@@ -583,6 +597,7 @@ export interface ImportResult {
 export function applyImport(
   lib: RbLibrary,
   keys: ReadonlySet<string>,
+  names?: PlaylistNames,
 ): ImportResult {
   const { playlists, incoming } = selected(lib, keys);
   const d = db();
@@ -648,7 +663,7 @@ export function applyImport(
     try {
       for (const p of playlists) {
         const key = playlistKey(p.path);
-        const label = playlistPathLabel(p.path);
+        const { name, pathLabel: label } = playlistDisplay(p, names);
         const found = d.getFirstSync<{ id: number }>(
           "SELECT id FROM playlists WHERE rb_key = ?",
           key,
@@ -658,7 +673,7 @@ export function applyImport(
           pid = found.id;
           d.runSync(
             "UPDATE playlists SET name = ?, path_label = ?, imported_at = ? WHERE id = ?",
-            p.name,
+            name,
             label,
             now,
             pid,
@@ -669,7 +684,7 @@ export function applyImport(
           pid = d.runSync(
             "INSERT INTO playlists (rb_key, name, path_label, imported_at) VALUES (?, ?, ?, ?)",
             key,
-            p.name,
+            name,
             label,
             now,
           ).lastInsertRowId;
@@ -694,7 +709,7 @@ export function applyImport(
             affectedGigs.push({
               gigId: g.id,
               club: g.club,
-              playlistName: p.name,
+              playlistName: name,
               oldCount: current.length,
               newTrackIds: trackIds,
             });

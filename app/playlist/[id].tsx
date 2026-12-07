@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Alert, FlatList, Text, TextInput, View } from "react-native";
 
@@ -17,6 +18,7 @@ export default function PlaylistScreen() {
   const playlist = useDbQuery("playlists", listPlaylists).find(
     (p) => p.id === id,
   );
+  const [fieldKey, setFieldKey] = useState(0);
   const tracks = useDbQuery(`playlistTracks:${id}`, () => playlistTracks(id));
 
   if (!playlist) {
@@ -56,9 +58,13 @@ export default function PlaylistScreen() {
         ListHeaderComponent={
           <View className="gap-3 p-5">
             <TextInput
-              key={playlist.name}
+              key={`${playlist.name}:${fieldKey}`}
               defaultValue={playlist.name}
-              onEndEditing={(e) => renamePlaylist(id, e.nativeEvent.text)}
+              onEndEditing={(e) => {
+                // An emptied field is ignored and shows the current name again.
+                if (!e.nativeEvent.text.trim()) setFieldKey((k) => k + 1);
+                else renamePlaylist(id, e.nativeEvent.text);
+              }}
               autoCorrect={false}
               returnKeyType="done"
               keyboardAppearance="dark"
