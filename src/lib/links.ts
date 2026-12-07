@@ -4,4 +4,4 @@
  */
 export const PRIVACY_URL = "https://xcharlyw.github.io/setvx/privacy";
 export const SUPPORT_URL = "https://xcharlyw.github.io/setvx/support";
-export const SUPPORT_EMAIL = "support@soulvx.app";
+export const SUPPORT_EMAIL = "wimmer.charly@gmail.com";

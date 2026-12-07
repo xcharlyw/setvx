@@ -71,4 +71,4 @@ mit neuem Datum veröffentlicht.
 
 ## Kontakt
 
-support@soulvx.app
+wimmer.charly@gmail.com oder [GitHub Issues](https://github.com/xcharlyw/setvx/issues)
