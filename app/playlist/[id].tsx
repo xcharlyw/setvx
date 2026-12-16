@@ -93,7 +93,8 @@ export default function PlaylistScreen() {
           />
         )}
         ListFooterComponent={
-          <View className="p-5">
+          <View className="gap-3 p-5">
+            <Button label="Prep decks, cues and order" variant="outline" onPress={() => router.push(`/prep/${id}`)} disabled={tracks.length === 0} />
             <Button label="Remove playlist" variant="danger" onPress={remove} />
           </View>
         }
