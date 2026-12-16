@@ -70,6 +70,17 @@ const MIGRATIONS: string[] = [
   ALTER TABLE gigs ADD COLUMN cal_len INTEGER;
   CREATE INDEX gigs_cal_key ON gigs(cal_key);
   `,
+  // 3: playlist prep — own energy rating (1–10) and cues (main cue + hotcues).
+  `
+  ALTER TABLE tracks ADD COLUMN energy INTEGER;
+  CREATE TABLE cues (
+    track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+    slot INTEGER NOT NULL,
+    position_sec REAL NOT NULL,
+    label TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (track_id, slot)
+  );
+  `,
 ];
 
 let instance: SQLiteDatabase | null = null;

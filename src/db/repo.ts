@@ -16,6 +16,7 @@ import {
   type RbLibrary,
 } from "@/domain/rekordbox";
 
+import type { Cue } from "@/domain/cues";
 import { KEYS, readJSON, writeJSON } from "@/lib/settings";
 import { db, notifyChanged } from "./db";
 
@@ -193,6 +194,58 @@ export function playlistTracks(playlistId: number): Track[] {
       playlistId,
     )
     .map(toTrack);
+}
+
+// ---------- Playlist prep: energy, cues, order ----------
+
+export function trackEnergy(trackId: number): number | null {
+  return db().getFirstSync<{ energy: number | null }>("SELECT energy FROM tracks WHERE id = ?", trackId)?.energy ?? null;
+}
+
+/** Own rating 1–10 (null clears). Does not mark the track as edited. */
+export function setTrackEnergy(trackId: number, energy: number | null) {
+  db().runSync("UPDATE tracks SET energy = ? WHERE id = ?", energy, trackId);
+  notifyChanged();
+}
+
+export function listCues(trackId: number): Cue[] {
+  return db()
+    .getAllSync<{ slot: number; position_sec: number; label: string }>(
+      "SELECT slot, position_sec, label FROM cues WHERE track_id = ? ORDER BY slot",
+      trackId,
+    )
+    .map((r) => ({ slot: r.slot, positionSec: r.position_sec, label: r.label }));
+}
+
+/** Replaces all cues of a track. */
+export function saveCues(trackId: number, cues: readonly Cue[]) {
+  db().withTransactionSync(() => {
+    db().runSync("DELETE FROM cues WHERE track_id = ?", trackId);
+    for (const c of cues) {
+      db().runSync("INSERT INTO cues (track_id, slot, position_sec, label) VALUES (?, ?, ?, ?)", trackId, c.slot, c.positionSec, c.label);
+    }
+  });
+  notifyChanged();
+}
+
+/** Energy and cues for the tracks of a playlist, keyed by track id. */
+export function prepData(trackIds: readonly number[]): Map<number, { energy: number | null; cues: Cue[] }> {
+  const out = new Map<number, { energy: number | null; cues: Cue[] }>();
+  for (const id of trackIds) out.set(id, { energy: trackEnergy(id), cues: listCues(id) });
+  return out;
+}
+
+/** Rewrites the order of a playlist (same tracks, new order). */
+export function setPlaylistOrder(playlistId: number, trackIds: readonly number[]) {
+  const current = playlistTrackIds(playlistId);
+  if (current.length !== trackIds.length || [...current].sort().join() !== [...trackIds].sort().join()) {
+    throw new Error("The new order must contain exactly the tracks of the playlist.");
+  }
+  db().withTransactionSync(() => {
+    db().runSync("DELETE FROM playlist_tracks WHERE playlist_id = ?", playlistId);
+    trackIds.forEach((id, i) => db().runSync("INSERT INTO playlist_tracks (playlist_id, position, track_id) VALUES (?, ?, ?)", playlistId, i, id));
+  });
+  notifyChanged();
 }
 
 /** Renames a playlist (the key used by re-imports stays, so a later re-import restores the Rekordbox name). */

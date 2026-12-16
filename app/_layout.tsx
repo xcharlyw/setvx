@@ -48,6 +48,7 @@ export default function RootLayout() {
         <Stack.Screen name="gig/[id]" options={{ title: "Gig" }} />
         <Stack.Screen name="track/[id]" options={{ title: "Track" }} />
         <Stack.Screen name="playlist/[id]" options={{ title: "Playlist" }} />
+        <Stack.Screen name="prep/[id]" options={{ title: "Prep" }} />
       </Stack>
     </>
   );
