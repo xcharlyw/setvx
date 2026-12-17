@@ -28,6 +28,17 @@ Minimum OS: **iOS 17.0**, **watchOS 10.0**. Built with Xcode 27 on EAS
 Also built: calendar sync with a keyword filter, automatic Watch sync and
 alerts on the iPhone as well as the Watch.
 
+## Phone mixer (v1, untested on device)
+
+Two decks for local audio files (`app/mixer.tsx`): play/pause, CUE, hotcues
+A–D, SYNC (tempo), pitch fader (±6/8/16 %), crossfader, channel volume,
+3-band EQ, waveform, BPM and Camelot key, queue. Files come from the Files
+app or the share sheet and are copied into `Documents/mixer`; no network.
+Pure logic is in `src/domain/{mixer,bpm,waveform,audioName}.ts` (tested);
+the AVAudioEngine side is the local module `modules/deck-audio`. BPM is an
+on-device estimate (use ½ / ×2 when it lands on half/double time); key is
+typed by hand. SYNC matches tempo only, not beat phase.
+
 ## Building (no local tools needed)
 
 Everything runs on GitHub Actions and EAS Build:

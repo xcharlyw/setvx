@@ -782,3 +782,99 @@ export function applyImport(
     affectedGigs,
   };
 }
+
+// ---------- Phone mixer queue ----------
+
+export interface MixerTrack {
+  id: number;
+  /** File name inside Documents/mixer. */
+  file: string;
+  title: string;
+  artist: string;
+  durationSec: number | null;
+  bpm: number | null;
+  key: string | null;
+  gridStartSec: number;
+  cues: Cue[];
+}
+
+interface MixerRow {
+  id: number;
+  file: string;
+  title: string;
+  artist: string;
+  duration_sec: number | null;
+  bpm: number | null;
+  musical_key: string | null;
+  grid_start_sec: number;
+  cues: string;
+}
+
+function parseCues(json: string): Cue[] {
+  try {
+    const v: unknown = JSON.parse(json);
+    return Array.isArray(v) ? (v.filter((c) => c && typeof c.slot === "number" && typeof c.positionSec === "number") as Cue[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function listMixerTracks(): MixerTrack[] {
+  return db()
+    .getAllSync<MixerRow>("SELECT id, file, title, artist, duration_sec, bpm, musical_key, grid_start_sec, cues FROM mixer_tracks ORDER BY position, id")
+    .map((r) => ({
+      id: r.id,
+      file: r.file,
+      title: r.title,
+      artist: r.artist,
+      durationSec: r.duration_sec,
+      bpm: r.bpm,
+      key: r.musical_key,
+      gridStartSec: r.grid_start_sec,
+      cues: parseCues(r.cues),
+    }));
+}
+
+export function addMixerTrack(t: { file: string; title: string; artist: string }): number {
+  const next = db().getFirstSync<{ p: number | null }>("SELECT MAX(position) AS p FROM mixer_tracks")?.p ?? -1;
+  const r = db().runSync(
+    "INSERT INTO mixer_tracks (file, title, artist, position, created_at) VALUES (?, ?, ?, ?, ?)",
+    t.file,
+    t.title,
+    t.artist,
+    next + 1,
+    Date.now(),
+  );
+  notifyChanged();
+  return r.lastInsertRowId;
+}
+
+export function updateMixerTrack(
+  id: number,
+  patch: Partial<{ title: string; artist: string; durationSec: number; bpm: number | null; key: string | null; gridStartSec: number; cues: Cue[] }>,
+) {
+  const sets: string[] = [];
+  const args: (string | number | null)[] = [];
+  const add = (col: string, v: string | number | null) => {
+    sets.push(`${col} = ?`);
+    args.push(v);
+  };
+  if (patch.title !== undefined) add("title", patch.title);
+  if (patch.artist !== undefined) add("artist", patch.artist);
+  if (patch.durationSec !== undefined) add("duration_sec", patch.durationSec);
+  if (patch.bpm !== undefined) add("bpm", patch.bpm);
+  if (patch.key !== undefined) add("musical_key", patch.key);
+  if (patch.gridStartSec !== undefined) add("grid_start_sec", patch.gridStartSec);
+  if (patch.cues !== undefined) add("cues", JSON.stringify(patch.cues));
+  if (sets.length === 0) return;
+  db().runSync(`UPDATE mixer_tracks SET ${sets.join(", ")} WHERE id = ?`, ...args, id);
+  notifyChanged();
+}
+
+/** Removes the queue entry; returns its file name so the caller can delete the copy. */
+export function removeMixerTrack(id: number): string | null {
+  const row = db().getFirstSync<{ file: string }>("SELECT file FROM mixer_tracks WHERE id = ?", id);
+  db().runSync("DELETE FROM mixer_tracks WHERE id = ?", id);
+  notifyChanged();
+  return row?.file ?? null;
+}
