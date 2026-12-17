@@ -67,6 +67,13 @@ const config: ExpoConfig = {
           LSHandlerRank: "Alternate",
           LSItemContentTypes: ["public.plain-text", "public.utf16-plain-text"],
         },
+        {
+          // Audio for the phone mixer (share sheet › SetVX).
+          CFBundleTypeName: "Audio",
+          CFBundleTypeRole: "Viewer",
+          LSHandlerRank: "Alternate",
+          LSItemContentTypes: ["public.audio"],
+        },
       ],
       LSSupportsOpeningDocumentsInPlace: false,
     },

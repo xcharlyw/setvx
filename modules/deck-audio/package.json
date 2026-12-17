@@ -1,0 +1,10 @@
+{
+  "name": "deck-audio",
+  "version": "1.0.0",
+  "description": "SetVX: two-deck local audio engine for the phone mixer (AVAudioEngine, local Expo module).",
+  "license": "UNLICENSED",
+  "author": "SoulVX",
+  "homepage": "https://soulvx.app",
+  "main": "index.ts",
+  "private": true
+}

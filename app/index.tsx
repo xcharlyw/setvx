@@ -104,6 +104,16 @@ export default function HomeScreen() {
         <Row title="Import Rekordbox XML" right="›" onPress={() => router.push("/import")} />
       </Card>
 
+      <Link href="/mixer" asChild>
+        <Pressable accessibilityRole="button" className="gap-1 rounded-2xl border border-line bg-black p-4">
+          <View className="flex-row items-center justify-between">
+            <Text className="text-lg font-bold text-fg">Mixer</Text>
+            <Text className="font-bold text-accent">Open ›</Text>
+          </View>
+          <Text className="text-sm text-muted">Two decks with local files: crossfader, EQ, sync, cues. On this iPhone only.</Text>
+        </Pressable>
+      </Link>
+
       <Link href="/timer" asChild>
         <Pressable accessibilityRole="button" className="gap-3 rounded-2xl border border-line bg-black p-4">
           <TimerPreview hex={hex} />

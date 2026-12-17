@@ -81,6 +81,23 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (track_id, slot)
   );
   `,
+  // 4: phone mixer — audio files copied into Documents/mixer (file name only,
+  // the container path changes between app updates), queue order, cues as JSON.
+  `
+  CREATE TABLE mixer_tracks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    file TEXT NOT NULL,
+    title TEXT NOT NULL,
+    artist TEXT NOT NULL DEFAULT '',
+    duration_sec REAL,
+    bpm REAL,
+    musical_key TEXT,
+    grid_start_sec REAL NOT NULL DEFAULT 0,
+    cues TEXT NOT NULL DEFAULT '[]',
+    position INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 let instance: SQLiteDatabase | null = null;
