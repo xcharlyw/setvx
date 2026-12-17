@@ -1,4 +1,5 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useBoothAwake } from "@/lib/useBoothAwake";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
@@ -30,6 +31,7 @@ function message(e: unknown) {
 }
 
 export default function MixerScreen() {
+  useBoothAwake("setvx-mixer");
   const queue = useDbQuery("mixerTracks", listMixerTracks);
   const deckA = useDeck(0);
   const deckB = useDeck(1);

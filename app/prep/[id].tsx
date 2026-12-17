@@ -1,4 +1,5 @@
 import { Stack, useLocalSearchParams } from "expo-router";
+import { useBoothAwake } from "@/lib/useBoothAwake";
 import { useMemo, useState } from "react";
 import { Alert, ScrollView, Text, TextInput, View } from "react-native";
 
@@ -35,6 +36,7 @@ const CURVES: CrossfaderCurve[] = ["smooth", "sharp", "linear"];
 const FADER_STEPS = [-1, -0.5, 0, 0.5, 1];
 
 export default function PrepScreen() {
+  useBoothAwake("setvx-prep");
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const playlist = useDbQuery("playlists", listPlaylists).find((p) => p.id === id);
   const tracks = useDbQuery(`playlistTracks:${id}`, () => playlistTracks(id));

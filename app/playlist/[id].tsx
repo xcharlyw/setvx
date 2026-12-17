@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useBoothAwake } from "@/lib/useBoothAwake";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Alert, FlatList, Text, TextInput, View } from "react-native";
 
@@ -14,6 +15,7 @@ import {
 import { colors } from "@/theme/colors";
 
 export default function PlaylistScreen() {
+  useBoothAwake("setvx-playlist");
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const playlist = useDbQuery("playlists", listPlaylists).find(
     (p) => p.id === id,
