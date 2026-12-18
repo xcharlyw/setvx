@@ -34,6 +34,10 @@ gelesen; nur die genannten Felder werden gespeichert, und die Kopie, die iOS
 im Eingang der App ablegt, wird nach dem Lesen gelöscht. Die Datei wird nie
 hochgeladen.
 
+Audiodateien, die du dem Handy-Mixer hinzufügst, werden in den eigenen Speicher
+von SetVX auf dem iPhone kopiert und dort abgespielt; sie werden nie
+hochgeladen und mit der App gelöscht.
+
 ## iPhone und Apple Watch
 
 Dein nächster Gig, seine geplanten Tracks und deine Timer-Farbe werden direkt

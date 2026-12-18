@@ -32,6 +32,10 @@ Apple Watch. A Rekordbox file you open is read on the iPhone; only the
 fields above are kept, and the copy iOS places in the app's inbox is deleted
 after reading. The file is never uploaded.
 
+Audio files you add to the phone mixer are copied into SetVX's own storage on
+the iPhone and played there; they are never uploaded and are deleted with the
+app.
+
 ## iPhone and Apple Watch
 
 Your next gig, its planned tracks and your timer color are sent directly to your own paired Apple Watch using Apple's
