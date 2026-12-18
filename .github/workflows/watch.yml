@@ -105,3 +105,13 @@ jobs:
           xcodebuild -project ios/Pods/Pods.xcodeproj -target WatchBridge \
             -sdk iphonesimulator -configuration Debug \
             CODE_SIGNING_ALLOWED=NO build -quiet
+
+      - name: Compile DeckAudio module (iOS simulator, unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/Pods/Pods.xcodeproj -target DeckAudio \
+            -sdk iphonesimulator -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          xcodebuild -project ios/Pods/Pods.xcodeproj -target DeckAudio \
+            -sdk iphonesimulator -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO build -quiet
