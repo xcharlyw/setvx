@@ -20,6 +20,10 @@ export default function PrivacyScreen() {
         kept; the file itself is never uploaded, and the copy iOS hands to the app is deleted after reading.
       </Text>
       <Text className="text-fg">
+        Audio files you add to the phone mixer are copied into SetVX’s own storage on this iPhone and played there. They are never
+        uploaded and are deleted with the app.
+      </Text>
+      <Text className="text-fg">
         Calendar (optional, only if you allow it): SetVX reads events from the calendars you choose, on this iPhone, to
         keep your gigs in step. It never creates, changes or deletes an event and sends nothing anywhere.
       </Text>
